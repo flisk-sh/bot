@@ -1,0 +1,102 @@
+{
+ "_": "Every place this repo touches an LLM. Written by `gel llm-surface --write`, checked by the llm-surface guard. Add \"accepted\": \"<reason>\" to an entry to accept its finding.",
+ "entries": [
+  {
+   "id": "input:src/app.ts:user:input",
+   "kind": "input",
+   "file": "src/app.ts",
+   "line": 261,
+   "name": "user:input",
+   "hash": "f9d86f7b",
+   "source": "user text",
+   "cap": false,
+   "fence": false,
+   "label": false,
+   "accepted": "capped at 2000 characters by the route, stored as history, and fenced as <task> where brain.ts builds the prompt"
+  },
+  {
+   "id": "input:src/app.ts:user:text",
+   "kind": "input",
+   "file": "src/app.ts",
+   "line": 316,
+   "name": "user:text",
+   "hash": "bde64e3e",
+   "source": "user text",
+   "cap": false,
+   "fence": false,
+   "label": false,
+   "accepted": "capped at 2000 characters by the route, stored as history, and fenced as <task> where brain.ts builds the prompt"
+  },
+  {
+   "id": "call:src/brain.ts:chat/completions",
+   "kind": "call",
+   "file": "src/brain.ts",
+   "line": 39,
+   "name": "chat/completions",
+   "hash": "501540ab",
+   "stream": false
+  },
+  {
+   "id": "prompt:src/brain.ts:systemPrompt",
+   "kind": "prompt",
+   "file": "src/brain.ts",
+   "line": 182,
+   "name": "systemPrompt",
+   "hash": "ea1cdc22",
+   "system": true,
+   "chars": 1892,
+   "safety": true,
+   "refusal": true
+  },
+  {
+   "id": "input:src/brain.ts:user:clip+o",
+   "kind": "input",
+   "file": "src/brain.ts",
+   "line": 206,
+   "name": "user:clip+o",
+   "hash": "d3152453",
+   "source": "user text",
+   "cap": true,
+   "fence": true,
+   "label": false
+  },
+  {
+   "id": "input:src/brain.ts:user:note",
+   "kind": "input",
+   "file": "src/brain.ts",
+   "line": 213,
+   "name": "user:note",
+   "hash": "61c88e16",
+   "source": "dynamic",
+   "cap": true,
+   "fence": true,
+   "label": false
+  },
+  {
+   "id": "sink:src/brain.ts:action:computer.run",
+   "kind": "sink",
+   "file": "src/brain.ts",
+   "line": 255,
+   "name": "action:computer.run",
+   "hash": "6c611f91",
+   "type": "action",
+   "from": "r",
+   "confirm": false,
+   "scrub": null,
+   "accepted": "runs in a fresh fleet computer that is deleted when the task ends; unsafeAction() denies destructive and credential-touching commands first"
+  },
+  {
+   "id": "sink:src/brain.ts:action:computer.write",
+   "kind": "sink",
+   "file": "src/brain.ts",
+   "line": 260,
+   "name": "action:computer.write",
+   "hash": "ba6d6cab",
+   "type": "action",
+   "from": "r",
+   "confirm": false,
+   "scrub": null,
+   "accepted": "runs in a fresh fleet computer that is deleted when the task ends; unsafeAction() denies destructive and credential-touching commands first"
+  }
+ ]
+}
