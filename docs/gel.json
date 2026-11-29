@@ -14,6 +14,8 @@
     "release-integrity": "block",
     "tests-with-change": "block"
   },
+  "status": "active",
+  "owner": "@odykyi",
   "north_star": {
     "metric": "share of jobs from jobs.flisk.si the bot finishes with no human help",
     "baseline": "first measured week",
