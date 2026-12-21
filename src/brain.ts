@@ -3,6 +3,8 @@
 // is the small version of chat.flisk.si's (flisk-sh/chat src/loop.js): the model replies with one JSON action at a
 // time, the bot does it and sends the result back, until the model answers.
 
+import { newestKey, signServiceJwt } from './service-jwt.js';
+
 type Maybe<T> = T | Promise<T>;
 type Fetch = typeof fetch;
 
@@ -64,20 +66,42 @@ export function wolfModel(o: ModelConfig, f: Fetch = fetch): Model {
 }
 
 export interface FleetConfig {
-  /** A fleet key, or fleet's trusted-site secret together with `login`. */
-  key: string;
+  /** Signs each call (FS1_KEY_<time>, made by flisk-sh/secrets). Needs `login`: the fleet login the bot's computers belong to. */
+  signKey?: { kid: string; privateKey: string } | null;
+  /** Used only while there is no signKey: a fleet key, or fleet's trusted-site secret together with `login`. */
+  key?: string;
   url?: string;
-  /** Sent as X-On-Behalf-Of: the fleet login the bot's computers belong to (with the trusted-site secret). */
   login?: string;
+}
+
+const ROUTES = {
+  pod_create: ['POST', ''],
+  pod_run: ['POST', '/run'],
+  pod_write_file: ['PUT', '/files'],
+  pod_read_file: ['GET', '/files'],
+  pod_stop: ['DELETE', ''],
+} as const;
+
+/** The bot's computers with the settings it has, or null when it may not use fleet. */
+export function fleetFrom(env: Record<string, any>, f?: Fetch): Computer | null {
+  const signKey = env.FLEET_LOGIN ? newestKey(env) : null;
+  return signKey || env.FLEET_KEY ? fleetComputer({ signKey, key: env.FLEET_KEY, url: env.FLEET_URL, login: env.FLEET_LOGIN }, f) : null;
 }
 
 export function fleetComputer(o: FleetConfig, f: Fetch = fetch): Computer {
   const base = (o.url || 'https://fleet.flisk.si').replace(/\/+$/, '');
-  const call = async (method: string, path: string, body?: unknown): Promise<FleetAnswer> => {
+  // A signed call is a JWT for one action (flisk-sh/connectors ADR 0129). A stop is "person" too: it ends the task somebody asked for.
+  const proof = async (action: string): Promise<Record<string, string>> => {
+    if (!o.signKey) return { authorization: `Bearer ${o.key}`, ...(o.login ? { 'x-on-behalf-of': o.login } : {}) };
+    const call = { iss: 'bot', kid: o.signKey.kid, aud: new URL(base).origin, login: o.login, action, why: 'person' };
+    return { authorization: `Bearer ${await signServiceJwt(call, o.signKey.privateKey, Date.now() / 1000)}` };
+  };
+  const call = async (action: keyof typeof ROUTES, pod?: string, body?: unknown, query = ''): Promise<FleetAnswer> => {
+    const [method, path] = ROUTES[action];
     try {
-      const res = await f(`${base}${path}`, {
+      const res = await f(`${base}/v1/pods${pod === undefined ? '' : `/${encodeURIComponent(pod)}`}${path}${query}`, {
         method,
-        headers: { authorization: `Bearer ${o.key}`, 'content-type': 'application/json', 'user-agent': 'flisk-bot', ...(o.login ? { 'x-on-behalf-of': o.login } : {}) },
+        headers: { ...(await proof(action)), 'content-type': 'application/json', 'user-agent': 'flisk-bot' },
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: AbortSignal.timeout(90_000),
       });
@@ -87,13 +111,12 @@ export function fleetComputer(o: FleetConfig, f: Fetch = fetch): Computer {
       return { status: 0, data: {}, error: `fleet did not answer: ${String((e as Error)?.message || e).slice(0, 150)}` };
     }
   };
-  const id = encodeURIComponent;
   return {
-    start: () => call('POST', '/v1/pods', { cpu: 2, ram: 4 }),
-    run: (pod, command) => call('POST', `/v1/pods/${id(pod)}/run`, { command, timeout: 60 }),
-    write: (pod, path, content) => call('PUT', `/v1/pods/${id(pod)}/files`, { path, content }),
-    read: (pod, path) => call('GET', `/v1/pods/${id(pod)}/files?path=${id(path)}`),
-    stop: (pod) => call('DELETE', `/v1/pods/${id(pod)}`),
+    start: () => call('pod_create', undefined, { cpu: 2, ram: 4 }),
+    run: (pod, command) => call('pod_run', pod, { command, timeout: 60 }),
+    write: (pod, path, content) => call('pod_write_file', pod, { path, content }),
+    read: (pod, path) => call('pod_read_file', pod, undefined, `?path=${encodeURIComponent(path)}`),
+    stop: (pod) => call('pod_stop', pod),
   };
 }
 

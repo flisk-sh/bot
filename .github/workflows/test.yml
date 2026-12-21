@@ -17,6 +17,8 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
       - uses: oven-sh/setup-bun@4bc047ad259df6fc24a6c9b0f9a0cb08cf17fbe5 # v2
-      - run: bun install --ignore-scripts
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - name: The service token file matches flisk-sh/connectors
+        run: bun scripts/sync-service-jwt.mjs --check
       - run: sh scripts/fetch-jobs.sh
       - run: bun test
