@@ -15,7 +15,7 @@
 //   { ship: { actions: ["pod_run"], why: ["person"], logins: ["optional"] } }
 //
 // Other repos take an exact copy of this file, so it imports nothing but jose. Never log a token and never put one in a URL.
-import { decodeJwt, decodeProtectedHeader, errors, importJWK, importPKCS8, jwtVerify, SignJWT } from 'jose';
+import { base64url, decodeJwt, decodeProtectedHeader, errors, importJWK, jwtVerify, SignJWT } from 'jose';
 
 export const TOKEN_TYPE = 'flisk-service+jwt';
 export const TTL_SECONDS = 60;
@@ -49,7 +49,6 @@ export async function signServiceJwt({ iss, kid, aud, login, action, why }, priv
   need(matches(LOGIN, login), 'sub');
   need(matches(NAME, action), 'scope');
   need(REASONS.includes(why), 'why');
-  const pem = `-----BEGIN PRIVATE KEY-----\n${privateKey.replace(/-/g, '+').replace(/_/g, '/')}\n-----END PRIVATE KEY-----`;
   const iat = Math.floor(now);
   return new SignJWT({ act: { sub: iss }, scope: action, why })
     .setProtectedHeader({ alg: ALG, typ: TOKEN_TYPE, kid })
@@ -59,7 +58,7 @@ export async function signServiceJwt({ iss, kid, aud, login, action, why }, priv
     .setIssuedAt(iat)
     .setExpirationTime(iat + TTL_SECONDS)
     .setJti(crypto.randomUUID())
-    .sign(await importPKCS8(pem, ALG));
+    .sign(await crypto.subtle.importKey('pkcs8', base64url.decode(privateKey), { name: 'Ed25519' }, false, ['sign']));
 }
 
 // The newest private key this Worker has, as {kid, privateKey}, or null when it has none yet.
