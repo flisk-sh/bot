@@ -6,6 +6,7 @@
 // BSKY_APP_PASSWORD. The session tokens are kept in D1 state `bsky_session` (the app password itself never is).
 // Nothing is posted until BSKY_REPLY_LIVE=1: before that a pass only logs what it would say (a dry run).
 // Only fetch against the AT Protocol XRPC API, no SDK.
+import { askChat } from "./chat-answer";
 import type { D1Like } from "./stores";
 
 export interface BskyEnv {
@@ -424,45 +425,22 @@ export async function bskyPass(
 				.filter(Boolean)
 				.join(" ")
 				.trim() || undefined;
-		const chat = (env.CHAT_URL || "https://chat.flisk.si").replace(/\/+$/, "");
-		const a = await fetchImpl(`${chat}/api/answer`, {
-			method: "POST",
-			headers: {
-				authorization: `Bearer ${env.CHAT_ANSWER_KEY}`,
-				"content-type": "application/json",
-			},
-			body: JSON.stringify({
-				question,
-				asker: `bsky:${n.author.did}`,
-				...(images.length ? { images } : {}),
-				context,
-			}),
-			signal: AbortSignal.timeout(25000),
-		}).catch(() => null);
-		// A busy model or an out-of-answers day: stop here, the same mention is tried again next pass. A per-asker cap: skip that one.
-		if (!a || a.status >= 500) {
-			out.stopped = `chat answered ${a?.status ?? "nothing"}`;
+		const verdict = await askChat(fetchImpl, env, {
+			question,
+			asker: `bsky:${n.author.did}`,
+			images,
+			context,
+		});
+		if ("stopped" in verdict) {
+			out.stopped = verdict.stopped;
 			break;
 		}
-		const body = (await a.json().catch(() => ({}))) as {
-			text?: string;
-			image?: string;
-			link?: string;
-			kind?: string;
-		};
-		if (a.status === 429 && body.kind === "day") {
-			out.stopped = "chat is out of answers today";
-			break;
+		if ("skip" in verdict) {
+			out.skipped++;
+			await done();
+			continue;
 		}
-		if (!(a.status === 200 && body.text)) {
-			if ((a.status === 429 && body.kind === "asker") || a.status === 400) {
-				out.skipped++;
-				await done();
-				continue;
-			}
-			out.stopped = `chat answered ${a.status}`;
-			break;
-		}
+		const body = verdict.answer;
 		if (!live) {
 			log(
 				`bluesky dry run: @${who} asked "${question}" -> "${body.text}"${body.link ? ` ${body.link}` : ""}${body.image ? ` (+ picture, ${body.image.length} chars)` : ""}${images.length ? ` [read ${images.length} picture(s)]` : ""}`,

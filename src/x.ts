@@ -3,6 +3,7 @@
 // answers each once, and remembers the newest mention it has finished (D1 state `x_since_id`).
 // X access: an app under the admin (@brookservers) with read+write, OAuth 1.0a user keys of @askflisk (4 secrets below).
 // Nothing is posted until X_REPLY_LIVE=1: before that a pass only logs what it would say (a dry run).
+import { askChat } from "./chat-answer";
 import type { D1Like } from "./stores";
 
 export interface XEnv {
@@ -229,7 +230,12 @@ export async function xPass(
 
 	// The link of an app goes to the asker by DM: X drops posts that carry a link. true when X took the message.
 	const dm = async (userId: string, text: string): Promise<boolean> => {
-		const r = await call("POST", `/dm_conversations/with/${userId}/messages`, {}, { text });
+		const r = await call(
+			"POST",
+			`/dm_conversations/with/${userId}/messages`,
+			{},
+			{ text },
+		);
 		return r.status === 201;
 	};
 
@@ -403,47 +409,22 @@ export async function xPass(
 			}
 		}
 		images.splice(2);
-		const chat = (env.CHAT_URL || "https://chat.flisk.si").replace(/\/+$/, "");
-		const a = await fetchImpl(`${chat}/api/answer`, {
-			method: "POST",
-			headers: {
-				authorization: `Bearer ${env.CHAT_ANSWER_KEY}`,
-				"content-type": "application/json",
-			},
-			body: JSON.stringify({
-				question,
-				asker: m.author_id,
-				...(images.length ? { images } : {}),
-				context,
-			}),
-			signal: AbortSignal.timeout(25000),
-		}).catch(() => null);
-		// A busy model or an out-of-answers day: stop here, the same mention is tried again next pass. A per-asker cap: skip that one.
-		if (!a || a.status >= 500) {
-			out.stopped = `chat answered ${a?.status ?? "nothing"}`;
+		const verdict = await askChat(fetchImpl, env, {
+			question,
+			asker: m.author_id,
+			images,
+			context,
+		});
+		if ("stopped" in verdict) {
+			out.stopped = verdict.stopped;
 			break;
 		}
-		const body = (await a.json().catch(() => ({}))) as {
-			text?: string;
-			image?: string;
-			link?: string;
-			kind?: string;
-		};
-		if (a.status === 429 && body.kind === "day") {
-			out.stopped = "chat is out of answers today";
-			break;
+		if ("skip" in verdict) {
+			out.skipped++;
+			await done();
+			continue;
 		}
-		if (!(a.status === 200 && body.text)) {
-			// Only what is about this one asker is given up on: their daily cap, or a question chat cannot read. Anything else (a wrong or missing
-			// key is a 404, a 401, a 403) is about the service, not the mention: stop and keep the mention for the next pass.
-			if ((a.status === 429 && body.kind === "asker") || a.status === 400) {
-				out.skipped++;
-				await done();
-				continue;
-			}
-			out.stopped = `chat answered ${a.status}`;
-			break;
-		}
+		const body = verdict.answer;
 		if (!live) {
 			log(
 				`x dry run: @${who} asked "${question}" -> "${body.text}"${body.image ? ` (+ picture, ${body.image.length} chars)` : ""}`,
