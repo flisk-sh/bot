@@ -6,7 +6,7 @@
 // BSKY_APP_PASSWORD. The session tokens are kept in D1 state `bsky_session` (the app password itself never is).
 // Nothing is posted until BSKY_REPLY_LIVE=1: before that a pass only logs what it would say (a dry run).
 // Only fetch against the AT Protocol XRPC API, no SDK.
-import { readChatAnswer } from "./chat-answer";
+import { askChat } from "./chat-answer";
 import type { D1Like } from "./stores";
 
 export interface BskyEnv {
@@ -425,22 +425,12 @@ export async function bskyPass(
 				.filter(Boolean)
 				.join(" ")
 				.trim() || undefined;
-		const chat = (env.CHAT_URL || "https://chat.flisk.si").replace(/\/+$/, "");
-		const a = await fetchImpl(`${chat}/api/answer`, {
-			method: "POST",
-			headers: {
-				authorization: `Bearer ${env.CHAT_ANSWER_KEY}`,
-				"content-type": "application/json",
-			},
-			body: JSON.stringify({
-				question,
-				asker: `bsky:${n.author.did}`,
-				...(images.length ? { images } : {}),
-				context,
-			}),
-			signal: AbortSignal.timeout(25000),
-		}).catch(() => null);
-		const verdict = await readChatAnswer(a);
+		const verdict = await askChat(fetchImpl, env, {
+			question,
+			asker: `bsky:${n.author.did}`,
+			images,
+			context,
+		});
 		if ("stopped" in verdict) {
 			out.stopped = verdict.stopped;
 			break;

@@ -3,7 +3,7 @@
 // answers each once, and remembers the newest mention it has finished (D1 state `x_since_id`).
 // X access: an app under the admin (@brookservers) with read+write, OAuth 1.0a user keys of @askflisk (4 secrets below).
 // Nothing is posted until X_REPLY_LIVE=1: before that a pass only logs what it would say (a dry run).
-import { readChatAnswer } from "./chat-answer";
+import { askChat } from "./chat-answer";
 import type { D1Like } from "./stores";
 
 export interface XEnv {
@@ -409,22 +409,12 @@ export async function xPass(
 			}
 		}
 		images.splice(2);
-		const chat = (env.CHAT_URL || "https://chat.flisk.si").replace(/\/+$/, "");
-		const a = await fetchImpl(`${chat}/api/answer`, {
-			method: "POST",
-			headers: {
-				authorization: `Bearer ${env.CHAT_ANSWER_KEY}`,
-				"content-type": "application/json",
-			},
-			body: JSON.stringify({
-				question,
-				asker: m.author_id,
-				...(images.length ? { images } : {}),
-				context,
-			}),
-			signal: AbortSignal.timeout(25000),
-		}).catch(() => null);
-		const verdict = await readChatAnswer(a);
+		const verdict = await askChat(fetchImpl, env, {
+			question,
+			asker: m.author_id,
+			images,
+			context,
+		});
 		if ("stopped" in verdict) {
 			out.stopped = verdict.stopped;
 			break;

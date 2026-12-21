@@ -1,5 +1,10 @@
 // What chat's /api/answer said to one mention, read the same way for every social network (x.ts, bluesky.ts).
 
+export interface ChatEnv {
+	CHAT_URL?: string;
+	CHAT_ANSWER_KEY?: string;
+}
+
 export interface ChatBody {
 	text?: string;
 	image?: string;
@@ -30,4 +35,33 @@ export async function readChatAnswer(a: Response | null): Promise<ChatVerdict> {
 	if ((a.status === 429 && body.kind === "asker") || a.status === 400)
 		return { skip: true };
 	return { stopped: `chat answered ${a.status}` };
+}
+
+/** Asks chat to answer one mention, and reads what it said. */
+export async function askChat(
+	fetchImpl: typeof fetch,
+	env: ChatEnv,
+	ask: {
+		question: string;
+		asker?: string;
+		images: unknown[];
+		context?: string;
+	},
+): Promise<ChatVerdict> {
+	const chat = (env.CHAT_URL || "https://chat.flisk.si").replace(/\/+$/, "");
+	const a = await fetchImpl(`${chat}/api/answer`, {
+		method: "POST",
+		headers: {
+			authorization: `Bearer ${env.CHAT_ANSWER_KEY}`,
+			"content-type": "application/json",
+		},
+		body: JSON.stringify({
+			question: ask.question,
+			asker: ask.asker,
+			...(ask.images.length ? { images: ask.images } : {}),
+			context: ask.context,
+		}),
+		signal: AbortSignal.timeout(25000),
+	}).catch(() => null);
+	return readChatAnswer(a);
 }
