@@ -21,8 +21,6 @@ interface Env extends TraceEnv, Omit<XEnv, 'DB'>, Omit<BskyEnv, 'DB'> {
   INFERENCE_MODEL?: string;
   /** The inference Worker, bound: a Worker cannot call another Worker of the same account by its public address. */
   INFERENCE?: { fetch: typeof fetch };
-  /** Secret, used only while there is no FS1_KEY_<time>: a fleet key, or fleet's trusted-site secret together with FLEET_LOGIN. */
-  FLEET_KEY?: string;
   FLEET_URL?: string;
   FLEET_LOGIN?: string;
   MODEL_CALLS_PER_DAY?: string;

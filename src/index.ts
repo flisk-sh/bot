@@ -26,7 +26,7 @@ const bot = createBot(
     homepage: process.env.BOT_HOMEPAGE,
     fleetUrl: process.env.FLEET_URL,
     idleTimeoutMs: SESSION_IDLE_TIMEOUT_MS,
-    // INFERENCE_KEY set: answer with the Flisk Wolf model. FLEET_KEY set as well: run tasks on a fleet computer.
+    // INFERENCE_KEY set: answer with the Flisk Wolf model. FS1_KEY_<time> and FLEET_LOGIN set as well: run tasks on a fleet computer.
     brain: process.env.INFERENCE_KEY
       ? {
           model: wolfModel({ key: process.env.INFERENCE_KEY, url: process.env.INFERENCE_URL, model: process.env.INFERENCE_MODEL }),
