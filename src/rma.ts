@@ -149,7 +149,7 @@ export function withHeader(page: string, jobsUrl: string): string {
     '<a href="https://github.com/flisk-sh/bot">Source</a></header>';
   const desc = 'Flisk Bot is an open AI agent that takes jobs from jobs.flisk.si, checks READMEs and AI findability, and answers in chat. Every step is saved and public.';
   const seo =
-    '<meta name="description" content="' + desc + '"><link rel="canonical" href="https://bot.flisk.si/">' +
+    '<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="description" content="' + desc + '"><link rel="canonical" href="https://bot.flisk.si/">' +
     '<meta property="og:type" content="website"><meta property="og:title" content="Flisk Bot: an agent that takes open jobs"><meta property="og:description" content="' + desc + '"><meta property="og:url" content="https://bot.flisk.si/"><meta name="twitter:card" content="summary">';
   const h1 = '<section id="intro" style="padding:12px 16px;border-bottom:1px solid rgba(128,128,128,.25);font:15px/1.4 system-ui,sans-serif">' +
     '<h1 style="margin:0 0 4px;font-size:18px;line-height:1.25">Flisk Bot, an AI helper that takes open jobs</h1>' +
