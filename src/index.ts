@@ -4,7 +4,7 @@
 // Settings from Flisk: AGENT_DURABILITY=files, AGENT_STATE_DIR (a named volume that survives flisk down), PORT.
 import { join } from 'node:path';
 import { createBot } from './app';
-import { fleetComputer, wolfModel } from './brain';
+import { fleetFrom, wolfModel } from './brain';
 import { fileStore } from './file-store';
 
 const STATE_DIR = process.env.AGENT_STATE_DIR || join(process.cwd(), '.agent-state');
@@ -30,7 +30,7 @@ const bot = createBot(
     brain: process.env.INFERENCE_KEY
       ? {
           model: wolfModel({ key: process.env.INFERENCE_KEY, url: process.env.INFERENCE_URL, model: process.env.INFERENCE_MODEL }),
-          computer: process.env.FLEET_KEY ? fleetComputer({ key: process.env.FLEET_KEY, url: process.env.FLEET_URL, login: process.env.FLEET_LOGIN }) : null,
+          computer: fleetFrom(process.env),
           modelCallsPerDay: Number(process.env.MODEL_CALLS_PER_DAY) || undefined,
           computerTasksPerDay: Number(process.env.COMPUTER_TASKS_PER_DAY) || undefined,
           visitorMessagesPerDay: Number(process.env.VISITOR_MESSAGES_PER_DAY) || undefined,

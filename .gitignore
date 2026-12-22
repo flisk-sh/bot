@@ -1,7 +1,6 @@
 # >>> Flisk generated files in the repository root (#3030)
 # Written by flisk once. Delete a line to commit that file; flisk will not add it again.
 /package.json
-/bun.lock
 /bun.lockb
 /package-lock.json
 /pnpm-lock.yaml

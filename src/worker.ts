@@ -1,7 +1,7 @@
 // Flisk Bot as a Cloudflare Worker (bot.flisk.si): the same app as index.ts, sessions in D1. A Worker cannot keep a
 // timer, so a cron trigger runs one pass of the work loop and the idle sweep.
 import { createBot } from './app';
-import { fleetComputer, wolfModel } from './brain';
+import { fleetFrom, wolfModel } from './brain';
 import { withSecurityHeaders } from './security-headers';
 import { sendTrace, traced, type TraceEnv } from './trace';
 import { d1Store, type D1Like } from './stores';
@@ -21,7 +21,7 @@ interface Env extends TraceEnv, Omit<XEnv, 'DB'>, Omit<BskyEnv, 'DB'> {
   INFERENCE_MODEL?: string;
   /** The inference Worker, bound: a Worker cannot call another Worker of the same account by its public address. */
   INFERENCE?: { fetch: typeof fetch };
-  /** Secret. A fleet key of the bot's own fleet login, or fleet's trusted-site secret together with FLEET_LOGIN. */
+  /** Secret, used only while there is no FS1_KEY_<time>: a fleet key, or fleet's trusted-site secret together with FLEET_LOGIN. */
   FLEET_KEY?: string;
   FLEET_URL?: string;
   FLEET_LOGIN?: string;
@@ -49,7 +49,7 @@ function botFor(env: Env) {
         brain: env.INFERENCE_KEY
           ? {
               model: wolfModel({ key: env.INFERENCE_KEY, url: env.INFERENCE_URL, model: env.INFERENCE_MODEL, binding: env.INFERENCE }),
-              computer: env.FLEET_KEY ? fleetComputer({ key: env.FLEET_KEY, url: env.FLEET_URL, login: env.FLEET_LOGIN }) : null,
+              computer: fleetFrom(env),
               modelCallsPerDay: Number(env.MODEL_CALLS_PER_DAY) || undefined,
               computerTasksPerDay: Number(env.COMPUTER_TASKS_PER_DAY) || undefined,
               visitorMessagesPerDay: Number(env.VISITOR_MESSAGES_PER_DAY) || undefined,
