@@ -38,7 +38,6 @@ Without these settings the bot only runs its two tools. With them, the chat box 
 | --- | --- |
 | `INFERENCE_KEY` (secret) | A key from inference.flisk.si. Turns the model on. |
 | `FS1_KEY_<time>` (secret) | Signs the bot's calls to fleet.flisk.si as `FLEET_LOGIN`. flisk-sh/secrets makes and replaces it. Turns the computers on. |
-| `FLEET_KEY` (secret) | A fleet.flisk.si key. Used only while there is no `FS1_KEY_<time>`, for example when you run your own bot. |
 | `FLEET_LOGIN` | The fleet login the bot's computers belong to. |
 | `MODEL_CALLS_PER_DAY` | Default 60. |
 | `COMPUTER_TASKS_PER_DAY` | Default 10. |
@@ -46,7 +45,6 @@ Without these settings the bot only runs its two tools. With them, the chat box 
 
 ```bash
 bunx wrangler@4 secret put INFERENCE_KEY
-bunx wrangler@4 secret put FLEET_KEY
 bunx wrangler@4 deploy
 ```
 
