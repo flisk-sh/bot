@@ -35,6 +35,7 @@ test('each fleet call is signed for its own action as the bot login', async () =
     expect([req.method, req.url]).toEqual([method, FLEET + path]);
     const got = await verifyServiceJwt(req.headers.authorization!.replace('Bearer ', ''), { callers, aud: FLEET, action, now: Date.now() / 1000 });
     expect(got).toMatchObject({ iss: 'bot', login: 'flisk-bot', why: 'person' });
+    expect(got.githubId).toBeUndefined(); // no id to send: fleet goes by the login
     expect(req.headers['x-on-behalf-of']).toBeUndefined();
   }
   expect(new Set(sent.map((r) => r.headers.authorization)).size).toBe(ACTIONS.length);

@@ -90,7 +90,7 @@ export function fleetComputer(o: FleetConfig, f: Fetch = fetch): Computer {
   const base = (o.url || 'https://fleet.flisk.si').replace(/\/+$/, '');
   // A signed call is a JWT for one action (flisk-sh/connectors ADR 0129). A stop is "person" too: it ends the task somebody asked for.
   const proof = async (action: string): Promise<Record<string, string>> => {
-    const call = { iss: 'bot', kid: o.signKey.kid, aud: new URL(base).origin, login: o.login, action, why: 'person' };
+    const call = { iss: 'bot', kid: o.signKey.kid, aud: new URL(base).origin, login: o.login, githubId: null, action, why: 'person' }; // the bot knows its login, not an id
     return { authorization: `Bearer ${await signServiceJwt(call, o.signKey.privateKey, Date.now() / 1000)}` };
   };
   const call = async (action: keyof typeof ROUTES, pod?: string, body?: unknown, query = ''): Promise<FleetAnswer> => {

@@ -2,7 +2,11 @@
 //
 //   header  {alg: "EdDSA", typ: "flisk-service+jwt", kid}
 //   claims  {iss: calling service, act: {sub: calling service}, sub: the person's GitHub login, aud: origin of the called service,
-//            scope: the one action, why: "person" | "approved" | "cleanup", iat, exp, jti}
+//            scope: the one action, why: "person" | "approved" | "cleanup", iat, exp, jti,
+//            sub_id (optional): {format: "iss_sub", iss: "https://github.com", sub: the person's numeric GitHub id}}
+//
+// sub_id is the registered claim for a second identifier of the subject (RFC 9493). A login can pass to someone else, the id
+// cannot (ADR 0136). A caller sends it when it knows it; a service that keeps the id compares it, not the name.
 //
 // The caller signs with its own private key. The called service holds public keys only. flisk-sh/secrets sets both as Worker
 // secrets and puts the key id, the time the key was made, in their names:
@@ -26,6 +30,9 @@ const MAX_CHARS = 2048;
 const NAME = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
 const LOGIN = /^(?!anon-)[a-z0-9-]{1,39}$/i; // a signed-out guest never reaches a private service
 const JTI = /^[A-Za-z0-9_-]{16,64}$/;
+const GITHUB = 'https://github.com';
+const DIGITS = /^[1-9][0-9]{0,15}$/;
+const isGithubId = (id) => Number.isSafeInteger(id) && id > 0;
 
 export class ServiceJwtError extends Error {
   constructor(reason) {
@@ -40,8 +47,16 @@ const need = (ok, reason) => {
 const matches = (pattern, value) => typeof value === 'string' && pattern.test(value);
 const own = (object, key) => (typeof key === 'string' && object && Object.hasOwn(object, key) ? object[key] : undefined);
 
-// Signs one call. privateKey is the caller's PKCS#8 key as base64url; now is unix seconds.
-export async function signServiceJwt({ iss, kid, aud, login, action, why }, privateKey, now) {
+// The GitHub id in a sub_id claim, or undefined when the token has none. Anything else is refused.
+function githubIdOf(subId) {
+  if (subId === undefined) return undefined;
+  need(subId?.format === 'iss_sub' && subId.iss === GITHUB && matches(DIGITS, subId.sub) && isGithubId(Number(subId.sub)), 'sub_id');
+  return Number(subId.sub);
+}
+
+// Signs one call. privateKey is the caller's PKCS#8 key as base64url; now is unix seconds. githubId is the person's numeric
+// GitHub id: leave it out (or null) when it is not known.
+export async function signServiceJwt({ iss, kid, aud, login, githubId, action, why }, privateKey, now) {
   // A caller finds its own mistake here, not as a refusal from the other service.
   need(matches(NAME, iss), 'iss');
   need(matches(NAME, kid), 'kid');
@@ -49,8 +64,10 @@ export async function signServiceJwt({ iss, kid, aud, login, action, why }, priv
   need(matches(LOGIN, login), 'sub');
   need(matches(NAME, action), 'scope');
   need(REASONS.includes(why), 'why');
+  need(githubId == null || isGithubId(githubId), 'sub_id');
+  const subId = githubId == null ? {} : { sub_id: { format: 'iss_sub', iss: GITHUB, sub: String(githubId) } };
   const iat = Math.floor(now);
-  return new SignJWT({ act: { sub: iss }, scope: action, why })
+  return new SignJWT({ act: { sub: iss }, scope: action, why, ...subId })
     .setProtectedHeader({ alg: ALG, typ: TOKEN_TYPE, kid })
     .setIssuer(iss)
     .setSubject(login)
@@ -91,8 +108,8 @@ function reasonOf(err) {
 }
 
 // Checks a token. callers is this service's caller list with keys (callersWithKeys), aud its own origin, action the one this
-// route runs (never one taken from the request), now unix seconds. Returns {iss, login, action, why, jti, exp} or throws
-// ServiceJwtError(reason). The same token passes again until exp: a service whose action is not safe to repeat must refuse a
+// route runs (never one taken from the request), now unix seconds. Returns {iss, login, action, why, jti, exp}, plus githubId
+// (a number) when the token names one, or throws ServiceJwtError(reason). The same token passes again until exp: a service whose action is not safe to repeat must refuse a
 // jti it has seen.
 export async function verifyServiceJwt(token, { callers, aud, action, now }) {
   need(typeof token === 'string' && token.length <= MAX_CHARS, 'format');
@@ -131,7 +148,8 @@ export async function verifyServiceJwt(token, { callers, aud, action, now }) {
   need(REASONS.includes(why) && caller.why?.includes(why), 'why');
   // GitHub logins ignore case.
   need(!caller.logins || caller.logins.some((l) => l.toLowerCase() === login.toLowerCase()), 'login_not_allowed');
-  return { iss, login, action, why, jti, exp };
+  const githubId = githubIdOf(claims.sub_id);
+  return { iss, login, action, why, jti, exp, ...(githubId === undefined ? {} : { githubId }) };
 }
 
 // The service token in "Authorization: Bearer <token>", or null when there is none: another kind of key also comes as Bearer,
