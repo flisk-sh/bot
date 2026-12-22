@@ -7,6 +7,10 @@ routes = [{ pattern = "bot.flisk.si", custom_domain = true }]
 
 # A Worker has no timer, so a cron trigger runs one pass of the work loop (and the idle sweep) every 5 minutes.
 # One trigger, every minute (a free account has only 5): it answers new @askflisk mentions on X (src/x.ts), and on every fifth minute runs the work loop.
+# Static files are answered by Cloudflare itself and do not count as Worker requests.
+[assets]
+directory = "./public"
+
 [triggers]
 crons = ["* * * * *"]
 

@@ -1,8 +1,8 @@
 # Privacy
 
-<!-- gel:privacy facts=d96d6adb -->
+<!-- gel:privacy facts=ff8e7f03 -->
 
-This page says what this app stores and who it talks to. GEL wrote it from what the code does, so it only lists what the code shows.
+This page says what this app stores and who it talks to. GEL wrote it from what the code does, so it only lists what the code shows. Where GEL could not read a fact, the page says so.
 
 ## What is stored
 
@@ -13,7 +13,7 @@ The database holds these tables and fields:
 
 ## Cookies
 
-Not found in the code.
+GEL found no cookie names in the code it can read. This does not mean no cookie is set: a name built at run time is unread.
 
 ## Other services
 
@@ -26,7 +26,7 @@ The code calls or loads these hosts:
 
 ## Signing in
 
-Not found in the code.
+GEL found nothing here in the code it can read.
 
 ## What is public
 
@@ -39,4 +39,4 @@ Not found in the code.
 
 Questions or a request to remove your data: open an issue at https://github.com/flisk-sh/bot/issues.
 
-Last generated: 2026-12-20
+Last generated: 2026-12-22
