@@ -55,3 +55,18 @@ test('a missing header is added, an existing one is kept and an existing CSP gai
   expect(res.headers.get('content-security-policy')).toBe("default-src 'none'; frame-ancestors 'self' https://analytics.flisk.si");
   expect(res.headers.get('x-content-type-options')).toBe('nosniff');
 });
+
+test('the delivered icon is served as SVG, ICO and phone PNG', async () => {
+  const { ICON_SVG } = await import('../src/icon');
+  const svg = await call('/icon.svg');
+  expect(svg.headers.get('content-type')).toBe('image/svg+xml');
+  expect(await svg.text()).toBe(ICON_SVG);
+  const ico = new Uint8Array(await (await call('/favicon.ico')).arrayBuffer());
+  expect([...ico.slice(0, 4)]).toEqual([0, 0, 1, 0]);
+  const png = await call('/apple-touch-icon.png');
+  expect(png.headers.get('content-type')).toBe('image/png');
+  expect([...new Uint8Array(await png.arrayBuffer()).slice(1, 4)]).toEqual([0x50, 0x4e, 0x47]);
+  const home = await (await call('/')).text();
+  expect(home).toContain('<link rel="icon" href="/icon.svg"');
+  expect(home).toContain('rel="apple-touch-icon" href="/apple-touch-icon.png"');
+});

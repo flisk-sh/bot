@@ -10,6 +10,10 @@ import type { BotStore } from './stores';
 import { doWork, parseAsk } from './work';
 import { boardOptions, boardSessions, guessRole, withHeader } from './rma';
 import { FONTS, PAGE } from './rma.generated';
+import { FAVICON_ICO_BASE64, ICON_SVG, TOUCH_PNG_BASE64 } from './icon';
+
+const bytes = (b64: string) => Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
+const ICON_CACHE = 'public, max-age=86400';
 
 export interface BotConfig {
   /** Jobs to take in one pass (default 1). A Worker takes a few per cron run. */
@@ -363,6 +367,9 @@ I also take these jobs from the open jobs board by myself. Each job gets its own
         if (!b64) return json(404, { error: 'not_found' });
         return new Response(Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0)), { headers: { 'content-type': 'font/woff2', 'cache-control': 'public, max-age=31536000, immutable' } });
       }
+      if (path === '/icon.svg' && req.method === 'GET') return new Response(ICON_SVG, { headers: { 'content-type': 'image/svg+xml', 'cache-control': ICON_CACHE } });
+      if (path === '/favicon.ico' && req.method === 'GET') return new Response(bytes(FAVICON_ICO_BASE64), { headers: { 'content-type': 'image/x-icon', 'cache-control': ICON_CACHE } });
+      if (path === '/apple-touch-icon.png' && req.method === 'GET') return new Response(bytes(TOUCH_PNG_BASE64), { headers: { 'content-type': 'image/png', 'cache-control': ICON_CACHE } });
       if (path === '/robots.txt') return new Response('User-agent: *\nDisallow: /api/\nDisallow: /session\nDisallow: /*?\n\nSitemap: https://bot.flisk.si/sitemap.xml\n', { headers: { 'content-type': 'text/plain' } });
       if (path === '/sitemap.xml') return new Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://bot.flisk.si/</loc></url><url><loc>https://bot.flisk.si/computers</loc></url></urlset>', { headers: { 'content-type': 'application/xml', 'cache-control': 'public, max-age=300' } });
       if (path === '/' && req.method === 'GET') {
