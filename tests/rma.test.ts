@@ -86,3 +86,11 @@ test("withHeader turns on the shared header product mode", () => {
 	expect(res).toContain('data-accent="#2dd4bf"');
 	expect(res).not.toContain("data-siblings");
 });
+
+test("the board loads three.js from this site, not from cdnjs, and the files are there", async () => {
+	expect(PAGE).not.toContain("cdnjs");
+	expect(PAGE).toContain("/vendor/three/three-r128.min.js");
+	const js = await Bun.file("public/vendor/three/three-r128.min.js").text();
+	expect(js).toContain("SPDX-License-Identifier: MIT");
+	expect(await Bun.file("public/vendor/three/LICENSE").text()).toContain("The MIT License");
+});

@@ -7,7 +7,11 @@ import { join, resolve } from 'node:path';
 
 const root = resolve(process.argv[2] || join(import.meta.dir, '..', '..', 'run-my-agents'));
 const app = join(root, 'services', 'app');
-const { PAGE } = await import(join(app, 'board', 'src', 'page.ts'));
+const { PAGE: SOURCE_PAGE } = await import(join(app, 'board', 'src', 'page.ts'));
+// three.js (MIT) is served from public/vendor/three, not from cdnjs, so the board page asks no other host for it.
+const PAGE = (SOURCE_PAGE as string)
+  .replaceAll('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js', '/vendor/three/three-r128.min.js')
+  .replace('from cdnjs the first', 'from this site the first');
 const { GEIST, GEIST_MONO } = await import(join(app, 'board', 'src', 'fonts.generated.ts'));
 const { AGENTS } = await import(join(app, 'web', 'src', 'avatars.ts'));
 
