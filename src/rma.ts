@@ -151,8 +151,8 @@ export function withHeader(page: string, jobsUrl: string): string {
   const seo =
     '<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="description" content="' + desc + '"><link rel="canonical" href="https://bot.flisk.si/">' +
     '<meta property="og:type" content="website"><meta property="og:title" content="Flisk Bot: an agent that takes open jobs"><meta property="og:description" content="' + desc + '"><meta property="og:url" content="https://bot.flisk.si/"><meta name="twitter:card" content="summary">';
-  const h1 = '<section id="intro" style="padding:12px 16px;border-bottom:1px solid rgba(128,128,128,.25);font:15px/1.4 system-ui,sans-serif">' +
-    '<h1 style="margin:0 0 4px;font-size:18px;line-height:1.25">Flisk Bot, an AI helper that takes open jobs</h1>' +
+  const h1 = '<section id="intro" style="padding:12px 16px;border-bottom:1px solid rgba(128,128,128,.25);font:15px/1.4 var(--body,"Flisk Sans",system-ui,sans-serif)">' +
+    '<h1 style="margin:0 0 4px;font-size:18px;line-height:1.25;font-weight:450;letter-spacing:-.016em">Flisk Bot, an AI helper that takes open jobs</h1>' +
     `<p style="margin:0">Flisk Bot checks your README or your site, and answers in chat. <a href="${j}/post" style="font-weight:700">Post a job</a> and watch every step.</p></section>`;
   return tuned.replace(/<title>[^<]*<\/title>/, '<title>Flisk Bot: an agent that takes open jobs</title>').replace('</head>', seo + css + '<script defer data-domain="bot.flisk.si" src="https://flisk.sh/a.js"></script><script src="https://flisk.si/assets/bar.js" data-product="Bot" data-icon="bot" data-accent="#2dd4bf" data-text="An open AI helper that takes jobs from the jobs board." defer></script></head>').replace('<body>', '<body>' + bar + h1).replace('</body>', `<script>${KEYBOARD_FIT}</script></body>`);
 }
