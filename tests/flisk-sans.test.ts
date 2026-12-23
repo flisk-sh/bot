@@ -36,3 +36,11 @@ test('the privacy page says Flisk Sans loads from GitHub', () => {
     expect(t).toContain('GitHub receives your IP address');
   }
 });
+
+test('the intro above the board is Flisk Sans too, and the policy lets the shared bar draw its own fonts', async () => {
+  const res = await get('/');
+  const html = await res.text();
+  expect(html).toContain('id="intro"');
+  expect(html).toMatch(/id="intro"[^>]*font:15px\/1\.4 var\(--body,"Flisk Sans"/);
+  expect(res.headers.get('content-security-policy')).toMatch(/font-src [^;]*https:\/\/flisk\.si/);
+});
