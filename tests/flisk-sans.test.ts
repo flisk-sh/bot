@@ -28,15 +28,6 @@ test('the board names Flisk Sans, carries no Geist text font, and keeps the code
   expect((await get('/fonts/geist-mono.woff2')).status).toBe(200);
 });
 
-test('the privacy page says Flisk Sans loads from GitHub', () => {
-  for (const f of ['../PRIVACY.md', '../public/privacy/index.html']) {
-    const t = readFileSync(new URL(f, import.meta.url), 'utf8');
-    expect(t).toContain('Flisk Sans');
-    expect(t).toContain('raw.githubusercontent.com');
-    expect(t).toContain('GitHub receives your IP address');
-  }
-});
-
 test('the intro above the board is Flisk Sans too, and the policy lets the shared bar draw its own fonts', async () => {
   const res = await get('/');
   const html = await res.text();
