@@ -69,3 +69,8 @@ service = "flisk-inference"
 # CHAT_ANSWER_KEY above is shared. Nothing is posted until BSKY_REPLY_LIVE = "1" (secret or [vars]): before that a pass only logs
 # "bluesky dry run: ...". Caps: BSKY_REPLIES_PER_HOUR (8), BSKY_REPLIES_PER_DAY (60), BSKY_REPLIES_PER_PASS (2).
 # Optional BSKY_ADMIN (comma separated handles) can reply "pause" / "resume"; BSKY_IGNORE lists accounts never answered.
+
+# Stored logs: errors and console lines, not a record of every request (invocation_logs).
+[observability.logs]
+enabled = true
+invocation_logs = false
