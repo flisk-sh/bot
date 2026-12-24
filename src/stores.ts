@@ -71,7 +71,7 @@ export function d1Store(db: D1Like): BotStore {
       return results.map((r) => ({ sessionId: r.id, lastActivity: iso(r.updated), checkpointBytes: r.bytes, c: JSON.parse(r.data) as Checkpoint }));
     },
     async sweep(before, busy) {
-      const { results } = await q("SELECT id FROM sessions WHERE updated < ? AND id NOT LIKE 'job-%'", before).all<{ id: string }>();
+      const { results } = await q("SELECT id FROM sessions WHERE updated < ? AND id NOT LIKE 'job-%' AND id NOT LIKE 'lab-%'", before).all<{ id: string }>();
       let n = 0;
       for (const { id } of results) {
         if (busy(id)) continue;

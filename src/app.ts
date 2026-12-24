@@ -8,6 +8,8 @@ import { runTask, type ChatMsg, type Computer, type Model, type TaskStep } from 
 import { Cannot, jobsClient, tick, TERMINAL, type Checkpoint, type JobBrain, type JobsClient } from './jobs';
 import type { BotStore } from './stores';
 import { doWork, parseAsk } from './work';
+import { labRoute, type LabAuth } from './lab-routes';
+import { fleetLabWorker, labTick, type LabWorker } from './lab';
 import { boardOptions, boardSessions, guessRole, withHeader } from './rma';
 import { FONTS, PAGE } from './rma.generated';
 import { FAVICON_ICO_BASE64, ICON_SVG, TOUCH_PNG_BASE64 } from './icon';
@@ -30,6 +32,10 @@ export interface BotConfig {
   durability?: string;
   /** The model (Flisk Inference) and the computers (fleet). Absent: the bot only runs Flisk's own tools, as before. */
   brain?: BrainConfig;
+  /** The routes /api/labs/*. Absent: they are closed (404). Present: only a service token from chat opens them. */
+  lab?: LabAuth;
+  /** Does a lab's steps. Default: the model on a fleet computer, when the bot has both. */
+  labWorker?: LabWorker;
 }
 
 export interface BrainConfig {
@@ -240,7 +246,11 @@ I also take these jobs from the open jobs board by myself. Each job gets its own
     try {
       const url = new URL(req.url);
       const path = url.pathname;
+      const labbed = await labRoute(req, url, { auth: cfg.lab, store, queue: queueSessionOperation });
+      if (labbed) return labbed;
       const idOf = () => String(req.headers.get('x-session-id') ?? url.searchParams.get('id') ?? '');
+      // A lab is private: the public session routes never show it, change it or delete it.
+      if (idOf().startsWith('lab-') && path !== '/health' && path !== '/ready') return json(404, { error: 'not_found' });
 
       if (path === '/health') return json(200, { status: 'ok', service: 'bot', draining });
       if (path === '/ready') {
@@ -295,7 +305,7 @@ I also take these jobs from the open jobs board by myself. Each job gets its own
       // Read-only list of the stored sessions, most recent first. status is 'active' while this instance runs a turn
       // for the session, otherwise 'idle'. total counts every stored session, also those past the limit.
       if (path === '/sessions' && req.method === 'GET') {
-        const all = [...(await store.list())].sort((a, b) => b.lastActivity.localeCompare(a.lastActivity));
+        const all = [...(await store.list())].filter((s) => !s.sessionId.startsWith('lab-')).sort((a, b) => b.lastActivity.localeCompare(a.lastActivity));
         return json(200, { sessions: all.slice(0, SESSION_LIST_LIMIT).map((s) => ({ ...s, status: statusOf(s.sessionId) })), total: all.length });
       }
 
@@ -303,7 +313,7 @@ I also take these jobs from the open jobs board by myself. Each job gets its own
       // calls these routes with relative URLs. What the bot cannot do (rename, pin, queue, upload) answers with an error
       // the page shows as a message.
       if (path === '/api/sessions' && req.method === 'GET') {
-        const rows = (await store.recent(60)).map((s) => ({ ...s, active: activeTurns.has(s.sessionId) }));
+        const rows = (await store.recent(60)).filter((s) => !s.sessionId.startsWith('lab-')).map((s) => ({ ...s, active: activeTurns.has(s.sessionId) }));
         return json(200, boardSessions(rows, cfg.boardUrl || cfg.homepage || 'https://bot.flisk.si'));
       }
       if (path === '/api/options' && req.method === 'GET') return json(200, boardOptions());
@@ -320,7 +330,7 @@ I also take these jobs from the open jobs board by myself. Each job gets its own
         if (!text) return json(400, { error: brain ? 'Type a message first.' : 'Type a repo (owner/name) or an https:// address first.' });
         if (text.length > 2000) return json(400, { error: 'That message is too long.' });
         const sessionId = path === '/api/new' ? 'chat-' + crypto.randomUUID().slice(0, 8) : String(body.id ?? '');
-        if (!ID.test(sessionId)) return json(400, { error: 'Pick a session first.' });
+        if (!ID.test(sessionId) || sessionId.startsWith('lab-')) return json(400, { error: 'Pick a session first.' });
         const visitor = await visitorOf(req);
         await queueSessionOperation(sessionId, async () => {
           const checkpoint = await store.load(sessionId);
@@ -334,6 +344,7 @@ I also take these jobs from the open jobs board by myself. Each job gets its own
       if (path === '/api/delete' && req.method === 'POST') {
         const id = String(JSON.parse((await req.text()) || '{}').id ?? '');
         if (!ID.test(id)) return json(400, { error: 'Pick a session first.' });
+        if (id.startsWith('lab-')) return json(404, { error: 'not_found' });
         if (id.startsWith('job-')) return json(400, { error: 'A job session is the bot\'s record of that job, so it stays.' });
         if (activeTurns.has(id)) return json(409, { error: 'That session is busy right now.' });
         await store.delete(id);
@@ -417,6 +428,15 @@ I also take these jobs from the open jobs board by myself. Each job gets its own
         }
       } catch (e) {
         console.error('[bot] computer cleanup failed:', (e as Error).message);
+      }
+    }
+    // Labs first: a lab that waits costs one read. They run even when no board is connected.
+    const labWorker = cfg.labWorker ?? (brain?.computer ? fleetLabWorker(brain.model, brain.computer) : null);
+    if (cfg.lab && labWorker) {
+      try {
+        await labTick(store, labWorker, queueSessionOperation, 2);
+      } catch (e) {
+        console.error('[bot] lab pass failed:', (e as Error).message);
       }
     }
     if (!jobs) return;
