@@ -7,30 +7,8 @@ import {
 	picturesOf,
 	questionOf,
 } from "../src/bluesky";
+import { fakeDb } from "./fake-db";
 
-function fakeDb(init: Record<string, string> = {}) {
-	const state = new Map(Object.entries(init));
-	const db = {
-		prepare(sql: string) {
-			return {
-				bind: (...a: unknown[]) => ({
-					first: async () =>
-						sql.startsWith("SELECT")
-							? state.has(String(a[0]))
-								? { v: state.get(String(a[0])) }
-								: null
-							: null,
-					all: async () => ({ results: [] }),
-					run: async () => {
-						if (sql.startsWith("INSERT")) state.set(String(a[0]), String(a[1]));
-						return { meta: {} };
-					},
-				}),
-			};
-		},
-	};
-	return { db: db as unknown as BskyEnv["DB"], state };
-}
 const base = (db: BskyEnv["DB"], extra: Partial<BskyEnv> = {}): BskyEnv => ({
 	DB: db,
 	BSKY_HANDLE: "askflisk.bsky.social",

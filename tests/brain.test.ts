@@ -107,8 +107,10 @@ test('daily caps: a visitor, the model and the computers each stop at their limi
 
 test('a short message with just a repo still goes to the tool, not the model', async () => {
   const x = fakes(['{"say": "from the model"}']);
-  const { turn } = bot({ model: x.model });
-  await turn('chat-a', 'flisk-sh/pages'); // README Score is not reachable in tests: the reply does not matter
+  // README Score answers from a fake fetch: the test must not depend on the network, and the reply does not matter.
+  const score = (async () => Response.json({ score: 90, grade: 'A', url: 'https://readme.test/flisk-sh/pages', groups: [] })) as unknown as typeof fetch;
+  const { turn } = bot({ model: x.model }, {}, score);
+  await turn('chat-a', 'flisk-sh/pages');
   expect(x.asked.length).toBe(0);
   expect((await turn('chat-a', 'please compare the READMEs of flisk-sh/pages and flisk-sh/flisk for me')).reply).toBe('from the model');
 });

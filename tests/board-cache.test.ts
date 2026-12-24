@@ -20,6 +20,13 @@ test('GET / with matching If-None-Match returns 304 and empty body', async () =>
   expect(await second.text()).toBe('');
 });
 
+test('an ETag that compression made weak on the way still matches', async () => {
+  const etag = (await worker.fetch(new Request('https://bot.flisk.si/'), envFor())).headers.get('etag')!;
+  expect(etag).toMatch(/^"[0-9a-f]{64}"$/);
+  const res = await worker.fetch(new Request('https://bot.flisk.si/', { headers: { 'if-none-match': `"other", W/${etag}` } }), envFor());
+  expect(res.status).toBe(304);
+});
+
 test('different boardUrl produces a different etag', async () => {
   const a = await worker.fetch(new Request('https://bot.flisk.si/'), envFor('https://jobs.a.test'));
   const b = await worker.fetch(new Request('https://bot.flisk.si/'), envFor('https://jobs.b.test'));

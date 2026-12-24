@@ -10,6 +10,10 @@ import type { BotStore } from './stores';
 import { doWork, parseAsk } from './work';
 import { boardOptions, boardSessions, guessRole, withHeader } from './rma';
 import { FONTS, PAGE } from './rma.generated';
+import { FAVICON_ICO_BASE64, ICON_SVG, TOUCH_PNG_BASE64 } from './icon';
+
+const bytes = (b64: string) => Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
+const ICON_CACHE = 'public, max-age=86400';
 
 export interface BotConfig {
   /** Jobs to take in one pass (default 1). A Worker takes a few per cron run. */
@@ -47,13 +51,9 @@ interface Usage {
 }
 const escHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-const etagOf = (body: string) => {
-  let hash = 2166136261;
-  for (let i = 0; i < body.length; i++) {
-    hash ^= body.charCodeAt(i);
-    hash = Math.imul(hash, 16777619) >>> 0;
-  }
-  return `"${hash.toString(16)}"`;
+const etagOf = async (body: string) => {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body)));
+  return `"${[...digest].map((b) => b.toString(16).padStart(2, '0')).join('')}"`;
 };
 
 const ID = /^[A-Za-z0-9_-]{1,128}$/;
@@ -63,7 +63,7 @@ export function createBot(cfg: BotConfig, store: BotStore, f: typeof fetch = fet
   const idleMs = cfg.idleTimeoutMs || 86_400_000;
   const durability = cfg.durability || 'files';
   const boardHtml = withHeader(PAGE, cfg.boardUrl || cfg.jobsUrl);
-  const boardEtag = etagOf(boardHtml);
+  let boardEtag: Promise<string> | undefined; // worked out on the first request for the page, then kept
   const brain = cfg.brain ?? null;
   const caps = { model: brain?.modelCallsPerDay ?? 60, computer: brain?.computerTasksPerDay ?? 10, visitor: brain?.visitorMessagesPerDay ?? 10 };
   const about = brain
@@ -345,8 +345,8 @@ I also take these jobs from the open jobs board by myself. Each job gets its own
         const j = ID.test(id) ? (await store.load(`job-${id}`)).job : undefined;
         const page = (status: number, title: string, body: string) =>
           new Response(
-            `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${escHtml(title)}</title><style>body{font:16px/1.55 system-ui,sans-serif;max-width:760px;margin:40px auto;padding:0 16px;color:#111;background:#fafaf7}h1{font-size:24px}h2{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:#555;margin-top:32px}pre{white-space:pre-wrap;word-break:break-word;background:#fff;border:1px solid #ddd;padding:12px;font:13px/1.5 ui-monospace,monospace}p.m{color:#555;font-size:14px}a{color:#0a6}</style>${body}</html>`,
-            { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors https://analytics.flisk.si; form-action 'none'" } },
+            `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${escHtml(title)}</title><script src="https://flisk.si/assets/bar.js" defer></script><script src="https://flisk.si/assets/footer.js" defer></script><link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=1"><style>body{font:16px/1.55 "Flisk Sans",system-ui,sans-serif;max-width:760px;margin:40px auto;padding:0 16px;color:#111;background:#fafaf7}h1{font-size:24px;font-weight:450;letter-spacing:-.016em}h2{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:#444;margin-top:32px}pre{white-space:pre-wrap;word-break:break-word;background:#fff;border:1px solid #ddd;padding:12px;font:13px/1.5 ui-monospace,monospace}p.m{color:#444;font-size:14px}a{color:#0a6}</style>${body}</html>`,
+            { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline' https://flisk.si; font-src https://raw.githubusercontent.com; base-uri 'none'; frame-ancestors https://analytics.flisk.si; form-action 'none'; script-src https://flisk.si https://flisk.sh; img-src https://flisk.si; connect-src https://analytics.flisk.si" } },
           );
         if (!j?.result || j.kind !== 'task') return page(404, 'No result here', '<h1>No result here</h1><p>This job has no result from the bot.</p>');
         const steps = (j.result.steps ?? []).map((s) => `<pre>${escHtml(s.kind === 'run' ? `$ ${s.what}` : `${s.kind} ${s.what}`)}\n${escHtml(s.output)}</pre>`).join('');
@@ -364,9 +364,9 @@ I also take these jobs from the open jobs board by myself. Each job gets its own
           ? `<table><tr><th>Provider</th><th>From, per hour</th><th>Status</th></tr>${rows.map((r) => `<tr><td>${escHtml(r.label)}</td><td>${r.pricePerHour == null ? '-' : `$${r.pricePerHour.toFixed(3)}`}</td><td>${escHtml(r.status)}</td></tr>`).join('')}</table>`
           : '<p>fleet did not answer just now, so the list is not here. Try again in a minute.</p>';
         return new Response(
-          `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Computers · ${escHtml(cfg.name)}</title><style>body{font:16px/1.55 system-ui,sans-serif;max-width:760px;margin:40px auto;padding:0 16px;color:#111;background:#fafaf7}h1{font-size:24px}p.m{color:#555;font-size:14px}a{color:#0a6}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #ddd}th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#555}</style>` +
+          `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Computers · ${escHtml(cfg.name)}</title><script src="https://flisk.si/assets/bar.js" defer></script><script src="https://flisk.si/assets/footer.js" defer></script><link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=1"><style>body{font:16px/1.55 "Flisk Sans",system-ui,sans-serif;max-width:760px;margin:40px auto;padding:0 16px;color:#111;background:#fafaf7}h1{font-size:24px;font-weight:450;letter-spacing:-.016em}p.m{color:#444;font-size:14px}a{color:#0a6}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #ddd}th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#444}</style>` +
             `<p class="m"><a href="/">${escHtml(cfg.name)}</a></p><h1>Computers</h1><p>When a job needs something run, ${escHtml(cfg.name)} starts a throwaway computer on <a href="${fleet}">fleet</a> and deletes it when the job ends. fleet picks the cheapest of these providers that works. The list is read live from fleet.</p>${list}<p class="m"><a href="${fleet}/v1/prices">fleet's price list</a> · <a href="https://host.flisk.si/rating">which providers need no card</a></p></html>`,
-          { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors https://analytics.flisk.si; form-action 'none'" } },
+          { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline' https://flisk.si; font-src https://raw.githubusercontent.com; base-uri 'none'; frame-ancestors https://analytics.flisk.si; form-action 'none'; script-src https://flisk.si https://flisk.sh; img-src https://flisk.si; connect-src https://analytics.flisk.si" } },
         );
       }
       if (path.startsWith('/fonts/') && req.method === 'GET') {
@@ -374,18 +374,23 @@ I also take these jobs from the open jobs board by myself. Each job gets its own
         if (!b64) return json(404, { error: 'not_found' });
         return new Response(Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0)), { headers: { 'content-type': 'font/woff2', 'cache-control': 'public, max-age=31536000, immutable' } });
       }
+      if (path === '/icon.svg' && req.method === 'GET') return new Response(ICON_SVG, { headers: { 'content-type': 'image/svg+xml', 'cache-control': ICON_CACHE } });
+      if (path === '/favicon.ico' && req.method === 'GET') return new Response(bytes(FAVICON_ICO_BASE64), { headers: { 'content-type': 'image/x-icon', 'cache-control': ICON_CACHE } });
+      if (path === '/apple-touch-icon.png' && req.method === 'GET') return new Response(bytes(TOUCH_PNG_BASE64), { headers: { 'content-type': 'image/png', 'cache-control': ICON_CACHE } });
       if (path === '/robots.txt') return new Response('User-agent: *\nDisallow: /api/\nDisallow: /session\nDisallow: /*?\n\nSitemap: https://bot.flisk.si/sitemap.xml\n', { headers: { 'content-type': 'text/plain' } });
       if (path === '/sitemap.xml') return new Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://bot.flisk.si/</loc></url><url><loc>https://bot.flisk.si/computers</loc></url></urlset>', { headers: { 'content-type': 'application/xml', 'cache-control': 'public, max-age=300' } });
       if (path === '/' && req.method === 'GET') {
+        boardEtag ??= etagOf(boardHtml);
+        const etag = await boardEtag;
         const headers = {
           'content-type': 'text/html; charset=utf-8',
           'cache-control': 'no-cache',
-          etag: boardEtag,
+          etag,
           'x-content-type-options': 'nosniff',
-          'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://flisk.si https://flisk.sh; img-src 'self' data: https://flisk.si; font-src 'self'; connect-src 'self' https://analytics.flisk.si; base-uri 'none'; frame-ancestors https://analytics.flisk.si",
+          'content-security-policy': "default-src 'none'; style-src 'unsafe-inline' https://flisk.si; script-src 'self' 'unsafe-inline' https://flisk.si https://flisk.sh; img-src 'self' data: https://flisk.si; font-src 'self' https://raw.githubusercontent.com https://flisk.si; connect-src 'self' https://analytics.flisk.si; base-uri 'none'; frame-ancestors https://analytics.flisk.si",
         };
         const inm = req.headers.get('if-none-match');
-        if (inm && inm.split(',').some((t) => t.trim() === boardEtag)) {
+        if (inm && inm.split(',').some((t) => t.trim().replace(/^W\//, '') === etag)) {
           return new Response(null, { status: 304, headers });
         }
         return new Response(boardHtml, { headers });

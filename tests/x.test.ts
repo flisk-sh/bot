@@ -1,29 +1,7 @@
 import { expect, test } from "bun:test";
 import { oauthHeader, questionOf, type XEnv, xPass } from "../src/x";
+import { fakeDb } from "./fake-db";
 
-function fakeDb(init: Record<string, string> = {}) {
-	const state = new Map(Object.entries(init));
-	const db = {
-		prepare(sql: string) {
-			return {
-				bind: (...a: unknown[]) => ({
-					first: async () =>
-						sql.startsWith("SELECT")
-							? state.has(String(a[0]))
-								? { v: state.get(String(a[0])) }
-								: null
-							: null,
-					all: async () => ({ results: [] }),
-					run: async () => {
-						if (sql.startsWith("INSERT")) state.set(String(a[0]), String(a[1]));
-						return { meta: {} };
-					},
-				}),
-			};
-		},
-	};
-	return { db: db as unknown as XEnv["DB"], state };
-}
 const base = (db: XEnv["DB"], extra: Partial<XEnv> = {}): XEnv => ({
 	DB: db,
 	X_API_KEY: "k",
@@ -62,7 +40,10 @@ function world(
 			return Response.json({ data: { id: "m1" } });
 		}
 		if (/\/dm_conversations\/with\/\d+\/messages$/.test(u)) {
-			dms.push({ to: u.match(/with\/(\d+)/)![1], ...JSON.parse(String(init.body)) });
+			dms.push({
+				to: u.match(/with\/(\d+)/)![1],
+				...JSON.parse(String(init.body)),
+			});
 			return dmStatus === 201
 				? Response.json({ data: { dm_event_id: "d1" } }, { status: 201 })
 				: new Response("no", { status: dmStatus });

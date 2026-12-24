@@ -37,15 +37,14 @@ Without these settings the bot only runs its two tools. With them, the chat box 
 | Setting | What it is |
 | --- | --- |
 | `INFERENCE_KEY` (secret) | A key from inference.flisk.si. Turns the model on. |
-| `FLEET_KEY` (secret) | A fleet.flisk.si key of the bot's own fleet login. Turns the computers on. |
-| `FLEET_LOGIN` | Only with fleet's trusted-site secret as `FLEET_KEY`: the fleet login to act as. |
+| `FS1_KEY_<time>` (secret) | Signs the bot's calls to fleet.flisk.si as `FLEET_LOGIN`. flisk-sh/secrets makes and replaces it. Turns the computers on. |
+| `FLEET_LOGIN` | The fleet login the bot's computers belong to. |
 | `MODEL_CALLS_PER_DAY` | Default 60. |
 | `COMPUTER_TASKS_PER_DAY` | Default 10. |
 | `VISITOR_MESSAGES_PER_DAY` | Default 10 messages to the model per visitor. A visitor is a short hash of the address, never the address. |
 
 ```bash
 bunx wrangler@4 secret put INFERENCE_KEY
-bunx wrangler@4 secret put FLEET_KEY
 bunx wrangler@4 deploy
 ```
 
