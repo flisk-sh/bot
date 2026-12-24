@@ -6,6 +6,8 @@ import { withSecurityHeaders } from './security-headers';
 import { sendTrace, traced, type TraceEnv } from './trace';
 import { d1Store, type D1Like } from './stores';
 import { bskyPass, type BskyEnv } from './bluesky';
+import { callersWithKeys } from './service-jwt.js';
+import { LAB_CALLERS } from './lab-routes';
 import { xPass, type XEnv } from './x';
 
 interface Env extends TraceEnv, Omit<XEnv, 'DB'>, Omit<BskyEnv, 'DB'> {
@@ -14,6 +16,8 @@ interface Env extends TraceEnv, Omit<XEnv, 'DB'>, Omit<BskyEnv, 'DB'> {
   JOBS_PUBLIC_URL?: string;
   BOT_NAME?: string;
   BOT_HOMEPAGE?: string;
+  /** The address chat calls the lab routes on: the audience of its service token. */
+  BOT_ORIGIN?: string;
   SESSION_IDLE_TIMEOUT_MS?: string;
   /** Secret. Set: the bot answers with the Flisk Wolf model. Not set: Flisk's own tools only. */
   INFERENCE_KEY?: string;
@@ -42,6 +46,8 @@ function botFor(env: Env) {
         fleetUrl: env.FLEET_URL,
         idleTimeoutMs: Number(env.SESSION_IDLE_TIMEOUT_MS) || 86_400_000,
         durability: 'd1',
+        // Labs answer only a service token from chat (public key FS1_PUB_CHAT_<time>). Without that key the routes stay closed.
+        lab: { callers: callersWithKeys(LAB_CALLERS, env as unknown as Record<string, string>), aud: (env.BOT_ORIGIN || 'https://bot.flisk.si').replace(/\/+$/, '') },
         // Workers Free allows 50 subrequests per run; a job costs about 6, so three leaves room for resuming others.
         jobsPerPass: 3,
         brain: env.INFERENCE_KEY

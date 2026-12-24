@@ -50,6 +50,23 @@ bunx wrangler@4 deploy
 
 The fleet login needs one provider connected, once, by its owner (fleet.flisk.si, Connections). The bot never sees a provider key. Anyone can use the chat box without signing in, so the limits are deliberate: 60 seconds per command, 5 actions per task, the caps above (a UTC day), and a computer that holds no secrets and is always deleted.
 
+## Labs: a long job that waits for the person
+
+A lab is a job that lives for hours or days (chat ADR 0015, connectors ADR 0148). It is one session `lab-<id>` in the same store as the board jobs, saved after every step, and the same cron pass moves it on. Code: `src/lab.ts` (the rules and the state), `src/lab-routes.ts` (HTTP).
+
+States: `running`, `waiting`, `done`, `partly`, `stopped`. A lab is made with its points, its questions (all known before work starts), its steps and its files. A step that needs an open question makes the lab `waiting`: no model call, no computer (one is deleted), and the cron pass only reads it. A question never expires. Only the person who started the lab answers it. Rules in code: the job never accepts terms or a licence, never types a password, never answers its own question, never picks a value the teacher must agree, and marks a value "not decided" only when the person says so. At the end each point is `done`, `not done` or `decided by the AI`; a missing required file ends the lab as `partly` and names the file. The note "what the AI did and what it decided" is built from the log, with no model.
+
+Routes (all answer 404 unless the call carries a service token from chat for the right person and action; the same 404 for a lab that is not yours):
+
+| Call | Action in the token | Does |
+| --- | --- | --- |
+| `POST /api/labs/<id>` | `lab_start` | Starts a lab. The same call twice returns the same lab. |
+| `GET /api/labs/<id>` | `lab_read` | State, open questions, log, files, final check, note. |
+| `POST /api/labs/<id>/answer` | `lab_answer` | `{question, choice}` or `{question, text}` or `{question, notDecided: true}`. |
+| `POST /api/labs/<id>/stop` | `lab_stop` | The owner stops it; the next pass deletes its computer. |
+
+The token is the one in `service-jwt.js` (`iss` chat, `sub` the person's login, `aud` this bot's origin `BOT_ORIGIN`, default https://bot.flisk.si). The bot needs chat's public key `FS1_PUB_CHAT_<time>`, which flisk-sh/secrets sets. Without it every lab route stays closed. Labs never show on the public session routes or the board.
+
 ## The web view is the Run My Agents board
 
 The page at https://bot.flisk.si is the real [Run My Agents](https://github.com/flisk-sh/run-my-agents) board. `bun scripts/sync-rma.ts [path to run-my-agents]` generates `src/rma.generated.ts` from a run-my-agents checkout (default `../run-my-agents`); `rma.ts` turns the bot's sessions into the JSON the board reads. To pick up board changes, run the script again and redeploy.

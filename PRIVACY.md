@@ -11,6 +11,10 @@ The database holds these tables and fields:
 - `sessions`: bytes, data, id, updated
 - `state`: k, v
 
+## Labs
+
+A lab (a long job that waits for a person) keeps, in the `sessions` table under `lab-<id>`: the person's GitHub login (and the numeric id when chat sends it), the task's points, questions and steps, the person's answers (an answer can be an account name or an email address they typed), links to the files made, and a log of what the AI did. It is read and answered only through a service token from chat for that person. It is not shown on the public pages and the idle sweep never removes it. The person can stop it, which deletes its computer; the record of it stays so the note can be read.
+
 ## Cookies
 
 GEL found no cookie names in the code it can read. This does not mean no cookie is set: a name built at run time is unread.

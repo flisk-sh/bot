@@ -2,6 +2,7 @@
 // the session's checkpoint before the next step starts, so a crash, a restart or `flisk down` resumes the job where it
 // stopped instead of claiming it twice or losing the result.
 import type { TaskStep } from './brain';
+import type { Lab } from './lab';
 import { doWork, KINDS, type Kind, type WorkResult } from './work';
 
 export type Step = 'claiming' | 'claimed' | 'worked' | 'submitted' | 'accepted' | 'rejected' | 'failed' | 'lost';
@@ -21,6 +22,8 @@ export interface Checkpoint {
   title?: string;
   /** "task" is a free-text job: the model does it, on a computer when it needs one. */
   job?: { id: string; title: string; kind: Kind | 'task'; input: Record<string, string>; step: Step; tries: number; result?: JobResult; boardUrl: string };
+  /** A lab (src/lab.ts): a long job that can wait for the person. Never shown on the public pages. */
+  lab?: Lab;
   /** A computer this session started and has not deleted yet. Cleared when it is gone. */
   pod?: string;
   /** Model calls this session made (0 or missing: only Flisk's own tools were used). */

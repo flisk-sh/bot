@@ -59,7 +59,7 @@ export function fileStore(dir: string): BotStore {
     sweep(before, busy) {
       let n = 0;
       for (const s of store.list() as SessionSummary[]) {
-        if (s.sessionId.startsWith('job-') || busy(s.sessionId)) continue;
+        if (s.sessionId.startsWith('job-') || s.sessionId.startsWith('lab-') || busy(s.sessionId)) continue;
         if (new Date(s.lastActivity).getTime() >= before) continue;
         store.delete(s.sessionId);
         n++;
