@@ -51,12 +51,19 @@ interface Usage {
 }
 const escHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
+const etagOf = async (body: string) => {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body)));
+  return `"${[...digest].map((b) => b.toString(16).padStart(2, '0')).join('')}"`;
+};
+
 const ID = /^[A-Za-z0-9_-]{1,128}$/;
 const SESSION_LIST_LIMIT = 500;
 
 export function createBot(cfg: BotConfig, store: BotStore, f: typeof fetch = fetch) {
   const idleMs = cfg.idleTimeoutMs || 86_400_000;
   const durability = cfg.durability || 'files';
+  const boardHtml = withHeader(PAGE, cfg.boardUrl || cfg.jobsUrl);
+  let boardEtag: Promise<string> | undefined; // worked out on the first request for the page, then kept
   const brain = cfg.brain ?? null;
   const caps = { model: brain?.modelCallsPerDay ?? 60, computer: brain?.computerTasksPerDay ?? 10, visitor: brain?.visitorMessagesPerDay ?? 10 };
   const about = brain
@@ -373,14 +380,20 @@ I also take these jobs from the open jobs board by myself. Each job gets its own
       if (path === '/robots.txt') return new Response('User-agent: *\nDisallow: /api/\nDisallow: /session\nDisallow: /*?\n\nSitemap: https://bot.flisk.si/sitemap.xml\n', { headers: { 'content-type': 'text/plain' } });
       if (path === '/sitemap.xml') return new Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://bot.flisk.si/</loc></url><url><loc>https://bot.flisk.si/computers</loc></url></urlset>', { headers: { 'content-type': 'application/xml', 'cache-control': 'public, max-age=300' } });
       if (path === '/' && req.method === 'GET') {
-        return new Response(withHeader(PAGE, cfg.boardUrl || cfg.jobsUrl), {
-          headers: {
-            'content-type': 'text/html; charset=utf-8',
-            'cache-control': 'no-store',
-            'x-content-type-options': 'nosniff',
-            'content-security-policy': "default-src 'none'; style-src 'unsafe-inline' https://flisk.si; script-src 'self' 'unsafe-inline' https://flisk.si https://flisk.sh; img-src 'self' data: https://flisk.si; font-src 'self' https://raw.githubusercontent.com https://flisk.si; connect-src 'self' https://analytics.flisk.si; base-uri 'none'; frame-ancestors https://analytics.flisk.si",
-          },
-        });
+        boardEtag ??= etagOf(boardHtml);
+        const etag = await boardEtag;
+        const headers = {
+          'content-type': 'text/html; charset=utf-8',
+          'cache-control': 'no-cache',
+          etag,
+          'x-content-type-options': 'nosniff',
+          'content-security-policy': "default-src 'none'; style-src 'unsafe-inline' https://flisk.si; script-src 'self' 'unsafe-inline' https://flisk.si https://flisk.sh; img-src 'self' data: https://flisk.si; font-src 'self' https://raw.githubusercontent.com https://flisk.si; connect-src 'self' https://analytics.flisk.si; base-uri 'none'; frame-ancestors https://analytics.flisk.si",
+        };
+        const inm = req.headers.get('if-none-match');
+        if (inm && inm.split(',').some((t) => t.trim().replace(/^W\//, '') === etag)) {
+          return new Response(null, { status: 304, headers });
+        }
+        return new Response(boardHtml, { headers });
       }
       if (path.startsWith('/api/') && req.method === 'POST') return json(200, { error: 'The bot does not do that yet.' });
 
