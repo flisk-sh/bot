@@ -1,6 +1,6 @@
 import { beforeAll, expect, test } from 'bun:test';
 import { fleetFrom } from '../src/brain';
-import { verifyServiceJwt } from '../src/service-jwt.js';
+import { signServiceJwt, verifyServiceJwt } from '../src/service-jwt.js';
 
 const KID = '202612210923';
 const FLEET = 'https://fleet.flisk.si';
@@ -43,4 +43,11 @@ test('each fleet call is signed for its own action as the bot login', async () =
 
 test('without a signing key there is no computer', () => {
   expect(fleetFrom({ FLEET_LOGIN: 'flisk-bot' }, recorder().f)).toBeNull();
+});
+
+test('the bot has no practice mark at fleet, so a practice token of its key is refused', async () => {
+  const token = await signServiceJwt({ iss: 'bot', kid: KID, aud: FLEET, login: 'practice-0123456789ab', githubId: undefined, action: 'pod_run', why: 'person', mode: 'practice' }, priv, Date.now() / 1000);
+  const callers = { bot: { keys: { [KID]: pub }, actions: ACTIONS, why: ['person'] } };
+  const refused = await verifyServiceJwt(token, { callers, aud: FLEET, action: 'pod_run', now: Date.now() / 1000 }).catch((e: { reason: string }) => e);
+  expect(refused).toMatchObject({ reason: 'practice' });
 });
