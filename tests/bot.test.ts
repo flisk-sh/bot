@@ -17,7 +17,7 @@ async function world() {
     list: () => [...files.keys()].map((sessionId) => ({ sessionId })),
   };
   let key: string | null = null;
-  const bot = jobsClient('http://jobs.test', 'Flisk Bot', () => key, (k) => (key = k), f);
+  const bot = jobsClient('http://jobs.test', 'Flisk Bot', () => key, (k) => { key = k; }, f);
   const queue = async (_id: string, op: () => Promise<void>) => op();
   let calls = 0;
   const work = async (kind: Kind, input: Record<string, string>) => {

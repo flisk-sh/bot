@@ -4,7 +4,7 @@ import {
   signApproval,
   verifyAndConsumeApproval,
   verifyWebhookSignature,
-} from '../src/approvals.ts';
+} from '../src/approvals';
 
 const SECRET = 'test-signing-secret';
 
