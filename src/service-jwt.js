@@ -70,6 +70,13 @@ function githubIdOf(subId) {
 // Signs one call. privateKey is the caller's PKCS#8 key as base64url; now is unix seconds. githubId is the person's numeric
 // GitHub id: leave it out (or null) when it is not known.
 // mode: leave it out for an ordinary token, or "practice" for a practice session: then login is its practice id and githubId must be left out.
+/**
+ * The type a TypeScript caller sees: without it the two fields that may be left out are required too. The values are any,
+ * because the function checks each one itself.
+ * @param {{ iss: any, kid: any, aud: any, login: any, githubId?: any, action: any, why: any, mode?: any }} call
+ * @param {any} privateKey
+ * @param {any} now
+ */
 export async function signServiceJwt({ iss, kid, aud, login, githubId, action, why, mode }, privateKey, now) {
   // A caller finds its own mistake here, not as a refusal from the other service.
   need(matches(NAME, iss), 'iss');
