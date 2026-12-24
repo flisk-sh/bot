@@ -251,6 +251,8 @@ export async function advanceLab(c: Checkpoint, worker: LabWorker, store: Store)
     return true;
   }
 
+  // A computer that is still written here belongs to a step that broke off. It goes first, or the next one would be written over it.
+  if (!(await release())) return save().then(() => true);
   lab.state = 'running';
   const copy = structuredClone(lab);
   let out: StepOutcome;

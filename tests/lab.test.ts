@@ -211,3 +211,15 @@ test('the real worker gives a step to the model and gives back what it cannot do
   const ok = fleetLabWorker(brainStub(['{"say": "done"}']).model, null as any);
   expect((await ok.step({ lab: make(), step: make().steps[0], setPod: async () => {} })).fail).toBeUndefined();
 });
+
+test('a step that broke off leaves its computer: it is deleted before the next one starts', async () => {
+  const lab = make({ questions: [], steps: [{ text: 'Save the views', points: ['p2'] }] });
+  lab.pod = 'left-behind';
+  const w = fake(() => ({}));
+  w.failStop = true;
+  await advanceLab(cp(lab), w, store());
+  expect([w.steps, lab.pod]).toEqual([0, 'left-behind']); // it could not be deleted, so no second computer starts
+  w.failStop = false;
+  await advanceLab(cp(lab), w, store());
+  expect([w.stops, w.steps]).toEqual([['left-behind'], 1]);
+});
