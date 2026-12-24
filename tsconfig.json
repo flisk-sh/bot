@@ -14,7 +14,8 @@
     "declarationMap": true,
     "sourceMap": true,
     "types": [
-      "node"
+      "node",
+      "bun"
     ]
   },
   "include": [
