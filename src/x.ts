@@ -438,7 +438,7 @@ export async function xPass(
 			: null;
 		// An app with its picture: the post shows the picture and the link goes by DM. If either step fails the link goes in the post as before.
 		const dmSent =
-			body.link && mediaId
+			body.link && mediaId && m.author_id
 				? await dm(m.author_id, `${body.text} ${body.link}`).catch(() => false)
 				: false;
 		const tweetText = dmSent

@@ -21,5 +21,6 @@ jobs:
       - run: bun install --frozen-lockfile --ignore-scripts
       - name: The service token file matches flisk-sh/connectors
         run: bun scripts/sync-service-jwt.mjs --check
+      - run: bun run typecheck
       - run: sh scripts/fetch-jobs.sh
       - run: bun test

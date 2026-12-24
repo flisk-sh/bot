@@ -328,6 +328,27 @@ test("an app with its picture: the post has the picture, the link goes by DM", a
 	expect(w2.posts[0].media).toEqual({ media_ids: ["m1"] });
 });
 
+test("a post without an author id gets no DM: the link goes in the post", async () => {
+	const body = {
+		text: "Built it.",
+		link: "https://chat.flisk.si/s/abc",
+		image: "data:image/jpeg;base64,AAAA",
+	} as any;
+	const { db } = fakeDb({ x_user_id: "99" });
+	const w = world([{ id: "82", text: "@askflisk make me crm" }], [], {
+		status: 200,
+		body,
+	});
+	const urls: string[] = [];
+	const f = ((url: string, init?: RequestInit) => {
+		urls.push(String(url));
+		return w.f(url, init);
+	}) as unknown as typeof fetch;
+	await xPass(base(db, { X_REPLY_LIVE: "1" }), f);
+	expect(w.posts[0].text).toBe("Built it. https://chat.flisk.si/s/abc");
+	expect(urls.filter((u) => u.includes("/dm_conversations/"))).toEqual([]);
+});
+
 test("the pictures of the post being replied to are sent to chat, photos only", async () => {
 	const { db } = fakeDb({ x_user_id: "99" });
 	const w = world(
