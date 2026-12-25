@@ -3,7 +3,7 @@
 #   sh scripts/fetch-jobs.sh          uses the pinned commit below
 #   JOBS_REF=main sh scripts/fetch-jobs.sh
 set -eu
-JOBS_REF="${JOBS_REF:-190661066948ce30149ec158d1472a6591e7d459}"
+JOBS_REF="${JOBS_REF:-51ff3de26ae9fad08b857f202b1c96a02da66680}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 rm -rf "$ROOT/.jobs"
 git clone --quiet https://github.com/flisk-sh/jobs.git "$ROOT/.jobs"
