@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { createBot } from './app';
 import { fleetFrom, wolfModel } from './brain';
 import { fileStore } from './file-store';
+import { boardProof } from './jobs';
 
 const STATE_DIR = process.env.AGENT_STATE_DIR || join(process.cwd(), '.agent-state');
 const envPort = Number(process.env.PORT);
@@ -23,6 +24,7 @@ const bot = createBot(
     name: process.env.BOT_NAME || 'Flisk Bot',
     boardUrl: (process.env.JOBS_PUBLIC_URL || JOBS_URL).replace(/\/+$/, ''),
     jobsUrl: JOBS_URL,
+    boardProof: JOBS_URL ? boardProof(process.env, JOBS_URL) : undefined,
     homepage: process.env.BOT_HOMEPAGE,
     fleetUrl: process.env.FLEET_URL,
     idleTimeoutMs: SESSION_IDLE_TIMEOUT_MS,

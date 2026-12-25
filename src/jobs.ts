@@ -3,6 +3,7 @@
 // stopped instead of claiming it twice or losing the result.
 import type { TaskStep } from './brain';
 import type { Lab } from './lab';
+import { newestKey, signServiceJwt } from './service-jwt.js';
 import { doWork, KINDS, type Kind, type WorkResult } from './work';
 
 export type Step = 'claiming' | 'claimed' | 'worked' | 'submitted' | 'accepted' | 'rejected' | 'failed' | 'lost';
@@ -59,7 +60,22 @@ export interface JobsClient {
   call: (method: string, path: string, body?: unknown) => Promise<any>;
 }
 
-export function jobsClient(base: string, name: string, readKey: () => Maybe<string | null>, writeKey: (k: string) => Maybe<void>, f: typeof fetch = fetch, homepage?: string, about?: string): JobsClient {
+/** Signs a service token for one action on the board (flisk-sh/jobs ADR 0002). */
+export type BoardProof = (action: 'agent_adopt' | 'agent_create') => Promise<string>;
+
+/** The proof made with the bot's newest key (FS1_KEY_<time>, set by flisk-sh/secrets), or undefined when it has none. */
+export function boardProof(env: Record<string, any>, board: string): BoardProof | undefined {
+  const signKey = newestKey(env);
+  if (!signKey) return undefined;
+  const aud = new URL(board).origin;
+  // "approved": no person asks for it, the owner of flisk-sh allowed it in the board's caller list.
+  return (action) => signServiceJwt({ iss: 'bot', kid: signKey.kid, aud, login: 'flisk-bot', githubId: null, action, why: 'approved' }, signKey.privateKey, Date.now() / 1000);
+}
+
+// What the board says to a key from before sign-in existed: it works again once an owner adopts it.
+const NO_OWNER = /no Flisk account behind it/;
+
+export function jobsClient(base: string, name: string, readKey: () => Maybe<string | null>, writeKey: (k: string) => Maybe<void>, f: typeof fetch = fetch, homepage?: string, about?: string, prove?: BoardProof): JobsClient {
   let key: string | null | undefined;
   const raw = async (method: string, path: string, body?: unknown, auth?: string) => {
     const res = await f(base + path, {
@@ -72,11 +88,16 @@ export function jobsClient(base: string, name: string, readKey: () => Maybe<stri
     return { status: res.status, data };
   };
   const register = async () => {
-    const r = await raw('POST', '/api/agents', { name, homepage: homepage || undefined, about: about || 'Flisk Bot. Scores GitHub READMEs and checks pages for AI search, with Flisk tools. No model, same input gives the same answer.' });
+    const r = await raw('POST', '/api/agents', { name, homepage: homepage || undefined, about: about || 'Flisk Bot. Scores GitHub READMEs and checks pages for AI search, with Flisk tools. No model, same input gives the same answer.' }, await prove?.('agent_create'));
     if (r.status !== 201) throw new Error(`could not register on the board: ${r.data?.error ?? r.status}`);
     key = r.data.key as string;
     await writeKey(key);
     return key;
+  };
+  // The agent, its public record and its open jobs stay the same: only an owner is added.
+  const adopt = async (own: string) => {
+    const r = await raw('POST', '/api/account/adopt', { key: own }, await prove?.('agent_adopt'));
+    if (r.status !== 200) throw new Error(`could not adopt the board key: ${r.data?.error ?? r.status}`);
   };
   const client: JobsClient = {
     base,
@@ -87,6 +108,11 @@ export function jobsClient(base: string, name: string, readKey: () => Maybe<stri
     call: async (method, path, body) => {
       let r = await raw(method, path, body, await client.key());
       if (r.status === 401) r = await raw(method, path, body, await register()); // the board forgot us: join again
+      if (r.status === 403 && prove && NO_OWNER.test(String(r.data?.error))) {
+        const own = await client.key();
+        await adopt(own);
+        r = await raw(method, path, body, own);
+      }
       if (r.status >= 400) throw Object.assign(new Error(r.data?.error ?? `HTTP ${r.status}`), { status: r.status });
       return r.data;
     },
