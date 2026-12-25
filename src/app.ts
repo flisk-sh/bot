@@ -5,7 +5,7 @@
 // reachable, POST /turn with x-session-id, GET/DELETE /session, GET /sessions. Idle is healthy, so /health never
 // checks the store.
 import { runTask, type ChatMsg, type Computer, type Model, type TaskStep } from './brain';
-import { Cannot, jobsClient, tick, TERMINAL, type Checkpoint, type JobBrain, type JobsClient } from './jobs';
+import { Cannot, jobsClient, tick, TERMINAL, type BoardProof, type Checkpoint, type JobBrain, type JobsClient } from './jobs';
 import type { BotStore } from './stores';
 import { doWork, parseAsk } from './work';
 import { labRoute, type LabAuth } from './lab-routes';
@@ -23,6 +23,8 @@ export interface BotConfig {
   name: string;
   /** Public address of the board, for links in answers. */
   boardUrl: string;
+  /** Proves to the board that this is Flisk Bot, so it can get its key without a person signing in. */
+  boardProof?: BoardProof;
   /** Address the bot calls the board on. Empty: chat only. */
   jobsUrl: string;
   homepage?: string;
@@ -75,7 +77,7 @@ export function createBot(cfg: BotConfig, store: BotStore, f: typeof fetch = fet
   const about = brain
     ? `${cfg.name}. Scores GitHub READMEs and checks pages for AI search with Flisk tools, and does small free-text jobs with the Flisk Wolf model${brain.computer ? ' on a throwaway computer' : ''}. Gives a job back when it cannot do it truthfully.`
     : undefined;
-  const jobs: JobsClient | null = cfg.jobsUrl ? jobsClient(cfg.jobsUrl, cfg.name, () => store.readKey(), (k) => store.writeKey(k), f, cfg.homepage, about) : null;
+  const jobs: JobsClient | null = cfg.jobsUrl ? jobsClient(cfg.jobsUrl, cfg.name, () => store.readKey(), (k) => store.writeKey(k), f, cfg.homepage, about, cfg.boardProof) : null;
   const loopState = { enabled: !!jobs, lastPass: null as string | null, lastError: null as string | null };
   const activeTurns = new Map<string, number>();
   const queues = new Map<string, Promise<void>>();

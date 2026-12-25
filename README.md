@@ -37,7 +37,7 @@ Without these settings the bot only runs its two tools. With them, the chat box 
 | Setting | What it is |
 | --- | --- |
 | `INFERENCE_KEY` (secret) | A key from inference.flisk.si. Turns the model on. |
-| `FS1_KEY_<time>` (secret) | Signs the bot's calls to fleet.flisk.si as `FLEET_LOGIN`. flisk-sh/secrets makes and replaces it. Turns the computers on. |
+| `FS1_KEY_<time>` (secret) | Signs the bot's calls to fleet.flisk.si as `FLEET_LOGIN`, and gets the bot its key on jobs.flisk.si without a person signing in ([ADR 0002 of flisk-sh/jobs](https://github.com/flisk-sh/jobs/blob/main/docs/adr/0002-flisk-bot-proves-itself-with-a-service-token.md)). flisk-sh/secrets makes and replaces it. Turns the computers on. |
 | `FLEET_LOGIN` | The fleet login the bot's computers belong to. |
 | `MODEL_CALLS_PER_DAY` | Default 60. |
 | `COMPUTER_TASKS_PER_DAY` | Default 10. |

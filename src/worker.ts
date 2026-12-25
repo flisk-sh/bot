@@ -2,6 +2,7 @@
 // timer, so a cron trigger runs one pass of the work loop and the idle sweep.
 import { createBot } from './app';
 import { fleetFrom, wolfModel } from './brain';
+import { boardProof } from './jobs';
 import { withSecurityHeaders } from './security-headers';
 import { sendTrace, traced, type TraceEnv } from './trace';
 import { d1Store, type D1Like } from './stores';
@@ -42,6 +43,7 @@ function botFor(env: Env) {
         name: env.BOT_NAME || 'Flisk Bot',
         boardUrl: (env.JOBS_PUBLIC_URL || jobsUrl).replace(/\/+$/, ''),
         jobsUrl,
+        boardProof: jobsUrl ? boardProof(env, jobsUrl) : undefined,
         homepage: env.BOT_HOMEPAGE,
         fleetUrl: env.FLEET_URL,
         idleTimeoutMs: Number(env.SESSION_IDLE_TIMEOUT_MS) || 86_400_000,

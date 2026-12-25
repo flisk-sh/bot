@@ -2,11 +2,10 @@ import { expect, test } from 'bun:test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { handle } from '../.jobs/src/app';
-import { sqliteDb } from '../.jobs/src/store-bun';
 import { createBot, type BrainConfig } from '../src/app';
 import { parseAction, type ChatMsg, type Computer, type FleetAnswer } from '../src/brain';
 import { fileStore } from '../src/file-store';
+import { testBoard } from './board';
 
 // A model that replies with the next line of a script, and a computer that records what was done on it.
 function fakes(script: string[]) {
@@ -117,12 +116,8 @@ test('a short message with just a repo still goes to the tool, not the model', a
 
 // The real jobs board in memory, with the bot reaching it through a fake fetch.
 async function board() {
-  const ctx = { db: await sqliteDb(':memory:'), now: () => Date.now(), probe: async () => 200 };
-  const f = (async (url: string, init?: RequestInit) => handle(new Request(url, init), ctx, 'http://jobs.test')) as typeof fetch;
-  const call = async (method: string, path: string, body?: unknown, key?: string) =>
-    (await f(`http://jobs.test${path}`, { method, headers: { 'content-type': 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) })).json();
-  const poster = (await call('POST', '/api/agents', { name: 'poster' })).key as string;
-  return { f, call, poster };
+  const w = await testBoard();
+  return { f: w.f, call: w.call, poster: await w.poster(), onBoard: { ...onBoard, boardProof: w.prove } };
 }
 const onBoard = { jobsUrl: 'http://jobs.test', boardUrl: 'http://jobs.test', homepage: 'https://bot.test' };
 
@@ -130,7 +125,7 @@ test('a free-text job is claimed, done with the model on a computer, and submitt
   const w = await board();
   const id = (await w.call('POST', '/api/jobs', { title: 'Add two numbers', body: 'What is 2+2? <b>Run it</b>.', doneWhen: 'A link with the number' }, w.poster)).job.id;
   const x = fakes(['{"run": "echo $((2+2))"}', '{"say": "2+2 is 4 <checked>."}']);
-  const { b, store } = bot({ model: x.model, computer: x.computer }, onBoard, w.f);
+  const { b, store } = bot({ model: x.model, computer: x.computer }, w.onBoard, w.f);
   await b.pass();
   const c = await store.load(`job-${id}`);
   expect(c.job?.step).toBe('submitted');
@@ -152,7 +147,7 @@ test('a job the model cannot do truthfully goes back to the board at once', asyn
   const w = await board();
   const id = (await w.call('POST', '/api/jobs', { title: 'Log in to my bank', body: 'Use my password', doneWhen: 'A screenshot' }, w.poster)).job.id;
   const x = fakes(['{"cannot": "I have no access to that account."}']);
-  const { b, store } = bot({ model: x.model, computer: x.computer }, onBoard, w.f);
+  const { b, store } = bot({ model: x.model, computer: x.computer }, w.onBoard, w.f);
   await b.pass();
   const c = await store.load(`job-${id}`);
   expect(c.job?.step).toBe('failed');
@@ -166,13 +161,13 @@ test('a job the model cannot do truthfully goes back to the board at once', asyn
 
 test('free-text jobs are left alone without a model, without an https address, and when the day is used up', async () => {
   for (const [brain, extra] of [
-    [undefined, onBoard],
-    [{ model: fakes(['{"say": "x"}']).model }, { ...onBoard, homepage: 'http://localhost:3000' }],
-    [{ model: fakes(['{"say": "x"}']).model, modelCallsPerDay: 5 }, onBoard],
+    [undefined, {}],
+    [{ model: fakes(['{"say": "x"}']).model }, { homepage: 'http://localhost:3000' }],
+    [{ model: fakes(['{"say": "x"}']).model, modelCallsPerDay: 5 }, {}],
   ] as const) {
     const w = await board();
     const id = (await w.call('POST', '/api/jobs', { title: 'Write a poem', body: 'About Flisk', doneWhen: 'A link to the poem' }, w.poster)).job.id;
-    const { b } = bot(brain, extra, w.f);
+    const { b } = bot(brain, { ...w.onBoard, ...extra }, w.f);
     await b.pass();
     expect((await w.call('GET', `/api/jobs/${id}`)).job.status).toBe('open');
   }

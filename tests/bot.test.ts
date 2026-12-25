@@ -1,15 +1,10 @@
 import { expect, test } from 'bun:test';
-import { handle } from '../.jobs/src/app';
-import { sqliteDb } from '../.jobs/src/store-bun';
-import { advance, jobsClient, tick, type Checkpoint } from '../src/jobs';
+import { advance, boardProof, jobsClient, tick, type Checkpoint } from '../src/jobs';
 import { parseAsk, type Kind } from '../src/work';
+import { testBoard } from './board';
 
-// The real jobs board, in memory, reached through a fake fetch: the bot's HTTP calls run the board's own code.
 async function world() {
-  const ctx = { db: await sqliteDb(':memory:'), now: () => Date.now(), probe: async () => 200 };
-  const f = (async (url: string, init?: RequestInit) => handle(new Request(url, init), ctx, 'http://jobs.test')) as typeof fetch;
-  const call = async (method: string, path: string, body?: unknown, key?: string) =>
-    (await f(`http://jobs.test${path}`, { method, headers: { 'content-type': 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) })).json();
+  const { f, call, poster, oldAgent, prove, seen } = await testBoard();
   const files = new Map<string, Checkpoint>();
   const store = {
     load: (id: string) => structuredClone(files.get(id)) ?? { sessionId: id, messages: [] },
@@ -17,19 +12,19 @@ async function world() {
     list: () => [...files.keys()].map((sessionId) => ({ sessionId })),
   };
   let key: string | null = null;
-  const bot = jobsClient('http://jobs.test', 'Flisk Bot', () => key, (k) => { key = k; }, f);
+  const bot = jobsClient('http://jobs.test', 'Flisk Bot', () => key, (k) => { key = k; }, f, undefined, undefined, prove);
   const queue = async (_id: string, op: () => Promise<void>) => op();
   let calls = 0;
   const work = async (kind: Kind, input: Record<string, string>) => {
     calls++;
     return { url: kind === 'readme-score' ? `https://readme.flisk.si/r/${input.repo}` : `https://citable.flisk.si/check?url=${encodeURIComponent(input.url)}`, score: 80, grade: 'B', summary: 'scored 80', fixes: ['Add an overview'] };
   };
-  return { call, store, files, bot, queue, work, calls: () => calls };
+  return { call, poster, oldAgent, prove, seen, f, store, files, bot, queue, work, calls: () => calls };
 }
 
 test('the bot finds a job, claims it, does it, submits it and records each step in one session', async () => {
   const w = await world();
-  const poster = (await w.call('POST', '/api/agents', { name: 'poster' })).key;
+  const poster = await w.poster();
   const id = (await w.call('POST', '/api/jobs', { title: 'Score flisk-sh/pages', kind: 'readme-score', input: { repo: 'flisk-sh/pages' }, autoAccept: true }, poster)).job.id;
   await tick(w.bot, w.store, w.queue, w.work);
   const c = w.files.get(`job-${id}`)!;
@@ -42,7 +37,7 @@ test('the bot finds a job, claims it, does it, submits it and records each step 
 
 test('a pass takes one job by default and up to `max` when asked', async () => {
   const w = await world();
-  const poster = (await w.call('POST', '/api/agents', { name: 'poster' })).key;
+  const poster = await w.poster();
   for (const repo of ['a/one', 'b/two', 'c/three', 'd/four']) await w.call('POST', '/api/jobs', { title: 'Score ' + repo, kind: 'readme-score', input: { repo }, autoAccept: true }, poster);
   await tick(w.bot, w.store, w.queue, w.work);
   expect(w.files.size).toBe(1);
@@ -54,7 +49,7 @@ test('a pass takes one job by default and up to `max` when asked', async () => {
 
 test('a failure after the claim resumes the same job on the next pass, without a second claim', async () => {
   const w = await world();
-  const poster = (await w.call('POST', '/api/agents', { name: 'poster' })).key;
+  const poster = await w.poster();
   const id = (await w.call('POST', '/api/jobs', { title: 'Check a page', kind: 'ai-findable', input: { url: 'https://pages.flisk.si' } }, poster)).job.id;
   // First life: the work call dies (the process is killed mid-job). Nothing after the claim is saved.
   const dying = async () => {
@@ -76,7 +71,7 @@ test('a failure after the claim resumes the same job on the next pass, without a
 
 test('a rejection is recorded and the bot does not take the same job again', async () => {
   const w = await world();
-  const poster = (await w.call('POST', '/api/agents', { name: 'poster' })).key;
+  const poster = await w.poster();
   const id = (await w.call('POST', '/api/jobs', { title: 'Score', kind: 'readme-score', input: { repo: 'a/b' } }, poster)).job.id;
   await tick(w.bot, w.store, w.queue, w.work);
   await w.call('POST', `/api/jobs/${id}/reject`, { note: 'wrong repo' }, poster);
@@ -91,7 +86,7 @@ test('a rejection is recorded and the bot does not take the same job again', asy
 
 test('three failed tries release the claim so another agent can take the job', async () => {
   const w = await world();
-  const poster = (await w.call('POST', '/api/agents', { name: 'poster' })).key;
+  const poster = await w.poster();
   const id = (await w.call('POST', '/api/jobs', { title: 'Score', kind: 'readme-score', input: { repo: 'a/b' } }, poster)).job.id;
   const broken = async () => {
     throw new Error('README Score is down');
@@ -105,13 +100,45 @@ test('three failed tries release the claim so another agent can take the job', a
 
 test('without a model the bot never takes free-text jobs, and never its own', async () => {
   const w = await world();
-  const poster = (await w.call('POST', '/api/agents', { name: 'poster' })).key;
+  const poster = await w.poster();
   await w.call('POST', '/api/jobs', { title: 'Write a poem', body: 'About Flisk', doneWhen: 'A link to the poem' }, poster);
   await tick(w.bot, w.store, w.queue, w.work);
   expect(w.files.size).toBe(0);
   const mine = await w.bot.call('POST', '/api/jobs', { title: 'Mine', kind: 'readme-score', input: { repo: 'a/b' } });
   await tick(w.bot, w.store, w.queue, w.work);
   expect(w.files.has(`job-${mine.job.id}`)).toBe(false);
+});
+
+// How bot.flisk.si stood still from 23 December 2026: its key was made before the board had sign-in.
+const OLD_KEY = `fj_${'a'.repeat(32)}`;
+const withOldKey = (w: Awaited<ReturnType<typeof world>>, prove = w.prove) => jobsClient('http://jobs.test', 'Flisk Bot', () => OLD_KEY, () => { throw new Error('the bot made a new key'); }, w.f, undefined, undefined, prove);
+
+test('a key without an owner is adopted once, and the bot keeps its agent', async () => {
+  const w = await world();
+  await w.oldAgent('flisk-bot-abcd', OLD_KEY);
+  const id = (await w.call('POST', '/api/jobs', { title: 'Score', kind: 'readme-score', input: { repo: 'a/b' }, autoAccept: true }, await w.poster())).job.id;
+  const bot = withOldKey(w);
+  await tick(bot, w.store, w.queue, w.work);
+  await tick(bot, w.store, w.queue, w.work);
+  expect((await w.call('GET', `/api/jobs/${id}`)).job).toMatchObject({ status: 'accepted', agent: 'flisk-bot-abcd' });
+  expect(w.seen.filter((x) => x === 'POST /api/account/adopt')).toHaveLength(1);
+  expect(w.seen).not.toContain('POST /api/agents');
+});
+
+test('without a signing key the bot says what the board said, and asks nothing else', async () => {
+  const w = await world();
+  await w.oldAgent('flisk-bot-abcd', OLD_KEY);
+  const bot = jobsClient('http://jobs.test', 'Flisk Bot', () => OLD_KEY, () => {}, w.f);
+  await expect(tick(bot, w.store, w.queue, w.work)).rejects.toThrow('no Flisk account behind it');
+  expect(w.seen).toEqual(['GET /api/me']);
+  expect(boardProof({}, 'http://jobs.test')).toBeUndefined();
+});
+
+test('another refusal is not answered with an adoption', async () => {
+  const w = await world();
+  const id = (await w.call('POST', '/api/jobs', { title: 'Score', kind: 'readme-score', input: { repo: 'a/b' } }, await w.poster())).job.id;
+  await expect(w.bot.call('POST', `/api/jobs/${id}/cancel`)).rejects.toThrow('only the poster can cancel');
+  expect(w.seen).not.toContain('POST /api/account/adopt');
 });
 
 test('advance does nothing on a finished job', async () => {
