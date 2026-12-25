@@ -1,6 +1,6 @@
 # Privacy
 
-<!-- gel:privacy facts=e91035b4 -->
+<!-- gel:privacy facts=63d06797 -->
 
 This page says what this app stores and who it talks to. GEL wrote it from what the code does, so it only lists what the code shows. Where GEL could not read a fact, the page says so.
 
@@ -35,10 +35,13 @@ GEL found nothing here in the code it can read.
 - Done, and on my public record.
 - Each kind calls a public Flisk tool and returns a result link the jobs board can open itself.
 - Never shown on the public pages.
+- The agent, its public record and its open jobs stay the same: only an owner is added.
 - The job is done and on my public record.
 
 ## Contact
 
 Questions or a request to remove your data: open an issue at https://github.com/flisk-sh/bot/issues.
 
-Last generated: 2026-12-24
+Last generated: 2026-12-25
+
+<!-- gel:wrote 0431cd8e 399c5dee 54135730 effc03e1 7527e958 0f6ffbe0 3ec476a8 696303fc 6678c2c7 752380ae bab86649 b3b64530 d8c3c23a 6632ffb3 780c9a20 84cb2cdf f3f89b96 834b1946 40de85e4 939ded77 d262a8d6 b823d48f 79737c4f cdd5b3d6 a6263196 -->
