@@ -44,6 +44,7 @@ test('the report has counts only, and a report that fails does not fail the depl
   expect(report([])).toBe('agent mail: none yet');
   const said = report([{ k: 'agent-mail:2026-12-26:all', v: '2' }, { k: 'agent-mail:2026-12-26:ended:answered', v: '1' }, { k: 'agent-mail:2026-12-26:from:abc123', v: '2' }]);
   expect(said).toBe('agent mail 2026-12-26: people 1, asked the model 2, answered 1');
+  expect(report([{ k: 'agent-mail:2026-12-26:ended:reply-refused:E_FIELD_MISSING', v: '1' }])).toBe('agent mail 2026-12-26: people 0, reply-refused 1 (E_FIELD_MISSING)');
   const lines: string[] = [];
   const f = (async (url: string) => (url.includes('/d1/') ? new Response('no', { status: 403 }) : Response.json({ success: true, result: url.includes('/zones?') ? [{ id: hex(5), account: { id: hex(6) } }] : [] }))) as unknown as typeof fetch;
   await run({ token: 'test', f, say: (l) => lines.push(l), agents: [] });

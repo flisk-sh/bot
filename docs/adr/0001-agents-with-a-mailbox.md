@@ -29,7 +29,7 @@ What was there already: this Worker (a database, limits, a deploy), mail for `ma
 5. **One key for all agents**, `AGENT_OPENROUTER_KEY`, made and replaced by flisk-sh/secrets, at most 1 dollar a month, free models only.
 6. **No accounts in an agent's name**, at OpenRouter or anywhere else. OpenRouter's [terms](https://openrouter.ai/terms) (section 7) forbid false identities and several accounts for one user to get around limits. Its [FAQ](https://openrouter.ai/docs/faq) ties the free limit to credits: 50 requests a day, or 1,000 once 10 credits were bought.
 7. **Limits, for a UTC day:** 5 answers for everybody together, 3 mails for one person. Mails from programs are dropped, so two machines never write to each other.
-8. **Nothing of a mail is stored.** Counters are kept until the first mail of a later day: answers, mails of one person, and how mails ended. Each deploy prints the totals, never a person's. The person's is a short hash of the day and the address.
+8. **Nothing of a mail is stored.** Counters are kept until the first mail of a later day: answers, mails of one person, and how mails ended (for a refused reply also Cloudflare's reason, with no address or mail text). Each deploy prints the totals, never a person's. The person's is a short hash of the day and the address.
 
 ## Consequences
 

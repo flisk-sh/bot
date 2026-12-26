@@ -61,6 +61,14 @@ async function take(db: D1Like, key: string, max: number): Promise<boolean> {
 /** How a mail ended, as a number of the day: the deploy prints these (scripts/agent-rules.ts), so a failure shows without anybody's mail. */
 export type Outcome = 'answered' | 'model-failed' | 'day-used-up' | 'no-text' | 'reply-refused' | 'too-many-from-one';
 
+/** Why Cloudflare refused a reply, safe for a public log: its code, or else its words with no address, quoted text or number. */
+export function refusal(e: unknown): string {
+  const { code, message } = (e ?? {}) as { code?: unknown; message?: unknown };
+  if (typeof code === 'string' && /^E_[A-Z_]{1,60}$/.test(code)) return code;
+  const words = String(message ?? '').slice(0, 500).replace(/"[^"]*"|'[^']*'|<[^>]*>|\S*[@/]\S*/g, ' ').replace(/[^A-Za-z]+/g, ' ').trim();
+  return words.slice(0, 100).trim() || 'no reason given';
+}
+
 async function hash(text: string): Promise<string> {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return [...new Uint8Array(d)].slice(0, 10).map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -117,7 +125,7 @@ export async function agentMail(m: IncomingMail, env: AgentMailEnv, deps: { fetc
   const today = `${PREFIX}${day}:`;
   await env.DB.prepare('DELETE FROM state WHERE k >= ? AND k < ?').bind(PREFIX, today).run(); // counters of earlier days
   const sender = await hash(`${day} ${m.from.toLowerCase()}`);
-  const ended = (o: Outcome) => take(env.DB, `${today}ended:${o}`, 1_000_000).then(() => {}, () => {}); // counting must never stop a mail
+  const ended = (o: Outcome, why = '') => take(env.DB, `${today}ended:${o}${why && `:${why}`}`, 1_000_000).then(() => {}, () => {}); // counting must never stop a mail
   if (!(await take(env.DB, `${today}from:${sender}`, MAILS_PER_SENDER))) {
     await ended('too-many-from-one');
     return m.setReject(`This agent answers ${MAILS_PER_SENDER} mails a day for each person. Please write again tomorrow.`);
@@ -135,11 +143,14 @@ export async function agentMail(m: IncomingMail, env: AgentMailEnv, deps: { fetc
       await ended(outcome);
     } catch (e) {
       const code = String((e as { code?: string })?.code || '');
-      await ended('reply-refused');
+      const why = refusal(e);
+      await ended('reply-refused', why);
       // Thrown on, the sender's server tries again later, and every try costs an answer. So only for what can pass by itself.
       if (code.startsWith('E_TEMPORARY')) throw e;
-      await sendTrace(env, { route: '/agent-mail', kind: 'error', why: `a reply was refused: ${code || 'no code'}` }, deps.fetch);
-      m.setReject('I could not answer: your mail service does not prove who sent this mail (DMARC). Please write from another address.');
+      await sendTrace(env, { route: '/agent-mail', kind: 'error', why: `a reply was refused: ${why}` }, deps.fetch);
+      m.setReject(/dmarc/i.test(why)
+        ? 'I could not answer: your mail service does not prove who sent this mail (DMARC). Please write from another address.'
+        : `I got your mail, but my answer could not be sent. This is a fault at Flisk, not in your mail (${why}).`);
     }
   };
 
