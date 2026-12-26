@@ -1,0 +1,51 @@
+# 0001. Flisk agents with a mailbox, written in code
+
+- Date: 2026-12-26
+
+## Status
+
+Proposed. Merging it puts the first agent live. That is the owner's choice, because it opens a mail address to everybody.
+
+## In short
+
+- **A Flisk agent is one entry in a list**: a name, a mail address and a job. The next nine are nine more entries.
+- **The first one is Mara de Mara**, `mara.de.mara@mail.flisk.si`. A student mails a lab report and gets back what is missing or unclear.
+- **It says that it is an AI**, in its name and under every mail.
+- **It uses Flisk's one OpenRouter account**, at most 5 answers a day for all agents together.
+
+## Context
+
+The owner wants agents that help students, first 10 and later hundreds, with everything made from code: names, mailboxes, mail routing and AI access. On 2026-12-26 the owner asked to start with one, built the way ten would be.
+
+What was there already: this Worker (a database, limits, a deploy), mail for `mail.flisk.si` ([connectors ADR 0147](https://github.com/flisk-sh/connectors/blob/main/docs/adr/0147-a-mailbox-for-one-task.md)), and a rotator that makes OpenRouter keys ([secrets ADR 0036](https://github.com/flisk-sh/secrets/blob/main/docs/adr/0036-provider-keys.md)).
+
+## Decision
+
+1. **The list is `src/agents.ts`.** First and last name are the same word with a small word between them. The address follows from the name. A test keeps the list and `wrangler.toml` the same.
+2. **Mail routing is the `addresses` line in `wrangler.toml`.** A deploy makes one Cloudflare rule for each address. In CI Wrangler stops when an address already has another owner's rule, and it never changes that rule.
+3. **An agent only answers.** One mail in, at most one answer, to the person who wrote. It has no tools, opens no links, reads no attachments and cannot write first.
+4. **It says what it is.** The From name ends in "(Flisk AI agent)", and the code, not the model, puts the signature under every mail.
+5. **One key for all agents**, `AGENT_OPENROUTER_KEY`, made and replaced by flisk-sh/secrets, at most 1 dollar a month, free models only.
+6. **No accounts in an agent's name**, at OpenRouter or anywhere else. OpenRouter's [terms](https://openrouter.ai/terms) (section 7) forbid false identities and several accounts for one user to get around limits. Its [FAQ](https://openrouter.ai/docs/faq) ties the free limit to credits: 50 requests a day, or 1,000 once 10 credits were bought.
+7. **Limits, for a UTC day:** 5 answers for everybody together, 3 mails for one person. Mails from programs are dropped, so two machines never write to each other.
+8. **Nothing of a mail is stored.** Two counters are kept until the first mail of a later day. The person's is a short hash of the day and the address.
+
+## Consequences
+
+- **Chat has up to 5 fewer of the account's 50 free answers a day.** `AGENT_ANSWERS_PER_DAY = "0"` gives them back.
+- A free model reads what students send. The signature says so, and so does `PRIVACY.md`.
+- Anybody can use up the day's 5 answers. The cost is that others wait until tomorrow.
+- **The deploy token of this repository can now change the mail rules of flisk.si.** Connectors ADR 0147 keeps such a token away from a Worker that reads mail. That still holds: GitHub Actions has this one, the Worker does not. But whoever can change this repository's workflows could redirect mail of flisk.si.
+- **Taking one away:** set `enabled: false`; its address then refuses mail. Do not remove its address: Wrangler wants a person to confirm a deleted rule, so the deploy would turn red.
+- **Room for more:** a domain can have 200 mail rules and connectors may use 150. So about 40 agents fit this way. For hundreds, one address with a tag for each agent (`agents+mara@...`) needs one rule; Cloudflare calls it subaddressing and has a setting for it.
+
+## Considered options
+
+- **The mailbox of connectors.** It belongs to one task of one person and never sends. An agent for everybody breaks both rules.
+- **A repository and a Worker for each agent.** Ten deploys, ten tokens and ten databases for ten lines of text.
+- **A key for each agent.** OpenRouter counts the account, so it gives no more answers, and there are more keys to replace.
+- **The model of flisk-inference, which this Worker already uses.** Its daily allowance is what chat's visitors use first, and it ran out before noon on 2026-12-25.
+
+## Not checked yet
+
+Only a live mail can show these: that Cloudflare accepts the address on the subdomain from a deploy, that the token's permission is enough for it, and that a reply reaches Gmail and is not marked as spam. After the merge, send one mail and look.

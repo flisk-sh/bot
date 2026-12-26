@@ -5,6 +5,10 @@ compatibility_date = "2026-10-01"
 # bot.flisk.si on the flisk.si zone.
 routes = [{ pattern = "bot.flisk.si", custom_domain = true }]
 
+# The mailboxes of the Flisk agents (src/agents.ts, ADR 0001). A deploy makes one Cloudflare mail rule for each address, and never
+# changes a rule somebody else made. Add an address here to add an agent. Do not remove one: set `enabled: false` in agents.ts.
+addresses = ["mara.de.mara@mail.flisk.si"]
+
 # A Worker has no timer, so a cron trigger runs one pass of the work loop (and the idle sweep) every 5 minutes.
 # One trigger, every minute (a free account has only 5): it answers new @askflisk mentions on X (src/x.ts), and on every fifth minute runs the work loop.
 # Static files are answered by Cloudflare itself and do not count as Worker requests.
@@ -35,6 +39,11 @@ X_HANDLE = "askflisk"
 X_ADMIN = "brookservers"
 CHAT_URL = "https://chat.flisk.si"
 X_REPLY_LIVE = "1"   # replies are posted; set "0" (or remove) for a dry run that only logs
+
+# Mail to the agents. "0" refuses every mail. AGENT_ANSWERS_PER_DAY is for all agents together, on Flisk's one OpenRouter account,
+# whose free answers chat's visitors use too. The secret AGENT_OPENROUTER_KEY is made and replaced by flisk-sh/secrets, never by hand.
+AGENT_MAIL = "1"
+AGENT_ANSWERS_PER_DAY = "5"
 
 # The model and the computers (optional). Without the INFERENCE_KEY secret the bot only runs Flisk's own tools.
 #   bunx wrangler@4 secret put INFERENCE_KEY   a key from inference.flisk.si
