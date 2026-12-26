@@ -6,7 +6,7 @@
 export interface Agent {
   /** Permanent. Part of its counters. */
   id: string;
-  /** First and last name differ and start with the same letter, with a small word between them: "Milo van Maren". */
+  /** First and last name differ and start with the same letter, with a small word between them: "Zeno van Zanten". Each letter belongs to one agent. */
   name: string;
   /** On mail.flisk.si, so the mail of flisk.si itself is never touched. */
   address: string;
@@ -34,9 +34,9 @@ export const AGENTS: readonly Agent[] = [
     enabled: true,
   },
   {
-    id: 'milo',
-    name: 'Milo van Maren',
-    address: 'milo.van.maren@mail.flisk.si',
+    id: 'zeno',
+    name: 'Zeno van Zanten',
+    address: 'zeno.van.zanten@mail.flisk.si',
     job: 'explains a maths or physics problem step by step, so that you can do the next one yourself',
     instructions: [
       'A student sends you a maths or physics problem, or their own solution of one.',
