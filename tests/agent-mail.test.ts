@@ -1,7 +1,7 @@
 // Mail to a Flisk agent (ADR 0001): who gets an answer, what the model sees, and what stops it.
 import { Database } from 'bun:sqlite';
 import { expect, test } from 'bun:test';
-import { refusal, type AgentMailEnv, agentMail, ANSWERS_PER_DAY, type IncomingMail, MAILS_PER_SENDER } from '../src/agent-mail';
+import { refusal, type AgentMailEnv, agentMail, ANSWERS_PER_DAY, type IncomingMail, MAILS_PER_SENDER, MAX_RAW_BYTES, MAX_TEXT } from '../src/agent-mail';
 import { AGENTS, agentFor, fromAddress, fromName, signature } from '../src/agents';
 import { D1_SCHEMA, type D1Like } from '../src/stores';
 
@@ -182,6 +182,7 @@ test('docs/agents.md lists the same agents and limits as the code', async () => 
   expect(rows).toEqual(AGENTS.filter((a) => a.enabled).map((a) => `| ${a.name} | \`${a.address}\` | \`${fromAddress(a)}\` | ${a.job} |`));
   const toml = Bun.TOML.parse(await Bun.file(new URL('../wrangler.toml', import.meta.url)).text()) as { vars: Record<string, string> };
   expect(page).toContain(`All agents together give ${toml.vars.AGENT_ANSWERS_PER_DAY} answers a day.`);
+  expect(page).toContain(`the first ${MAX_TEXT} characters of the text. The whole mail can be up to ${MAX_RAW_BYTES / 1024} KB.`);
   expect(page).toContain(`One person can send ${MAILS_PER_SENDER} mails a day.`);
 });
 
