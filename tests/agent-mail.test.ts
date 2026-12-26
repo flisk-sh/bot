@@ -149,14 +149,28 @@ test('the reason of a refused reply has no address and no text of a mail', () =>
   expect(refusal(null)).toBe('no reason given');
 });
 
+test('a mail we could not answer does not use up a mail of the person, but the answer it cost counts for the day', async () => {
+  const mails = (w: ReturnType<typeof world>) => w.rows().find((r) => r.k.includes(':from:'))?.v;
+  const ours = world();
+  await ours.send();
+  await ours.send({ replyError: 'E_VALIDATION_ERROR' });
+  expect(mails(ours)).toBe('1');
+  while (ours.asked.length < ANSWERS_PER_DAY) await ours.send({ replyError: 'E_VALIDATION_ERROR' });
+  await ours.send({ replyError: 'E_VALIDATION_ERROR' });
+  expect(ours.asked).toHaveLength(ANSWERS_PER_DAY); // failing for ever does not ask the model for ever
+  const theirs = world();
+  await theirs.send({ replyError: 'E_DMARC' });
+  expect(mails(theirs)).toBe('1');
+});
+
 test('how a mail ended is counted', async () => {
   const ended = (w: ReturnType<typeof world>) => w.rows().filter((r) => r.k.includes(':ended:')).map((r) => `${r.k.split(':').at(-1)} ${r.v}`);
   const good = world();
   await good.send();
   await good.send({ body: '' });
   await good.send({ replyError: 'E_FIELD_MISSING' });
-  await good.send();
-  expect(ended(good)).toEqual(['answered 1', 'no-text 1', 'E_FIELD_MISSING no 1', 'too-many-from-one 1']);
+  while (!(await good.send()).rejected);
+  expect(ended(good)).toEqual(['answered 4', 'no-text 1', 'E_FIELD_MISSING no 1', 'too-many-from-one 1']);
   const bad = world({}, () => new Response('busy', { status: 429 }));
   await bad.send();
   expect(ended(bad)).toEqual(['model-failed 1']);
