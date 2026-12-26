@@ -1,6 +1,6 @@
 // The mail rules of the agents (ADR 0001). The domain also has rules of its owner: they must survive everything.
 import { expect, test } from 'bun:test';
-import { plan, type Rule, run, WORKER } from '../scripts/agent-rules';
+import { DATABASE, plan, report, type Rule, run, WORKER } from '../scripts/agent-rules';
 import { AGENTS } from '../src/agents';
 
 const mara = AGENTS[0];
@@ -40,6 +40,16 @@ test('the first run makes the rule, the second changes nothing, and an agent tha
   expect(cf.rules).toEqual(before);
 });
 
+test('the report has counts only, and a report that fails does not fail the deploy', async () => {
+  expect(report([])).toBe('agent mail: none yet');
+  const said = report([{ k: 'agent-mail:2026-12-26:all', v: '2' }, { k: 'agent-mail:2026-12-26:ended:answered', v: '1' }, { k: 'agent-mail:2026-12-26:from:abc123', v: '2' }]);
+  expect(said).toBe('agent mail 2026-12-26: people 1, asked the model 2, answered 1');
+  const lines: string[] = [];
+  const f = (async (url: string) => (url.includes('/d1/') ? new Response('no', { status: 403 }) : Response.json({ success: true, result: url.includes('/zones?') ? [{ id: hex(5), account: { id: hex(6) } }] : [] }))) as unknown as typeof fetch;
+  await run({ token: 'test', f, say: (l) => lines.push(l), agents: [] });
+  expect(lines[1]).toContain('could not be read');
+});
+
 test("somebody else's rule with an agent's address stops the run and is not touched", async () => {
   const cf = cloudflare([rule(mara.address, 'other')]);
   await expect(cf.go()).rejects.toThrow('already has');
@@ -59,7 +69,8 @@ test('a refusal of Cloudflare is an error, so the deploy turns red', async () =>
 test('the deploy runs it, for the Worker of wrangler.toml, and leaves the rules out of Wrangler', async () => {
   const read = (p: string) => Bun.file(new URL(p, import.meta.url)).text();
   expect(await read('../.github/workflows/deploy.yml')).toContain('after_deploy: bun scripts/agent-rules.ts');
-  const toml = Bun.TOML.parse(await read('../wrangler.toml')) as { name: string; addresses?: unknown };
+  const toml = Bun.TOML.parse(await read('../wrangler.toml')) as { name: string; addresses?: unknown; d1_databases: { database_id: string }[] };
+  expect(toml.d1_databases[0].database_id).toBe(DATABASE);
   expect(toml.name).toBe(WORKER);
   expect(toml.addresses).toBeUndefined();
 });

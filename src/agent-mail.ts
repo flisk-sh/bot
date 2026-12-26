@@ -1,5 +1,5 @@
 // Mail to a Flisk agent (ADR 0001): one mail in, at most one answer out, to the person who wrote. It cannot write first, forward,
-// open a link or use a tool. The text of a mail is never stored; only two counters are, for one day.
+// open a link or use a tool. The text of a mail is never stored; only counters are, for one day.
 // Off unless AGENT_MAIL is "1" and AGENT_OPENROUTER_KEY is there (flisk-sh/secrets makes it): then every mail is refused.
 import PostalMime from 'postal-mime';
 import { type Agent, agentFor, fromName, signature } from './agents';
@@ -48,7 +48,7 @@ export function isAutomatic(m: Pick<IncomingMail, 'from' | 'headers'>): boolean 
   );
 }
 
-const PREFIX = 'agent-mail:';
+export const PREFIX = 'agent-mail:';
 /** Adds one to a counter unless it has reached max. One statement, so two mails at once cannot pass the limit. */
 async function take(db: D1Like, key: string, max: number): Promise<boolean> {
   const r = await db
@@ -57,6 +57,9 @@ async function take(db: D1Like, key: string, max: number): Promise<boolean> {
     .run();
   return r.meta.changes === 1;
 }
+
+/** How a mail ended, as a number of the day: the deploy prints these (scripts/agent-rules.ts), so a failure shows without anybody's mail. */
+export type Outcome = 'answered' | 'model-failed' | 'day-used-up' | 'no-text' | 'reply-refused' | 'too-many-from-one';
 
 async function hash(text: string): Promise<string> {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -114,10 +117,14 @@ export async function agentMail(m: IncomingMail, env: AgentMailEnv, deps: { fetc
   const today = `${PREFIX}${day}:`;
   await env.DB.prepare('DELETE FROM state WHERE k >= ? AND k < ?').bind(PREFIX, today).run(); // counters of earlier days
   const sender = await hash(`${day} ${m.from.toLowerCase()}`);
-  if (!(await take(env.DB, `${today}from:${sender}`, MAILS_PER_SENDER))) return m.setReject(`This agent answers ${MAILS_PER_SENDER} mails a day for each person. Please write again tomorrow.`);
+  const ended = (o: Outcome) => take(env.DB, `${today}ended:${o}`, 1_000_000).then(() => {}, () => {}); // counting must never stop a mail
+  if (!(await take(env.DB, `${today}from:${sender}`, MAILS_PER_SENDER))) {
+    await ended('too-many-from-one');
+    return m.setReject(`This agent answers ${MAILS_PER_SENDER} mails a day for each person. Please write again tomorrow.`);
+  }
 
   let subject = '';
-  const reply = async (text: string) => {
+  const reply = async (text: string, outcome: Outcome) => {
     try {
       await m.reply({
         from: { email: agent.address, name: fromName(agent) },
@@ -125,8 +132,10 @@ export async function agentMail(m: IncomingMail, env: AgentMailEnv, deps: { fetc
         text: `${text}\n\n${signature(agent)}\n`,
         headers: { 'Auto-Submitted': 'auto-replied' },
       });
+      await ended(outcome);
     } catch (e) {
       const code = String((e as { code?: string })?.code || '');
+      await ended('reply-refused');
       // Thrown on, the sender's server tries again later, and every try costs an answer. So only for what can pass by itself.
       if (code.startsWith('E_TEMPORARY')) throw e;
       await sendTrace(env, { route: '/agent-mail', kind: 'error', why: `a reply was refused: ${code || 'no code'}` }, deps.fetch);
@@ -135,21 +144,23 @@ export async function agentMail(m: IncomingMail, env: AgentMailEnv, deps: { fetc
   };
 
   const textOnly = 'I can read only the text of a mail, up to 256 KB, with no photos or files. Please paste the text of your report into the mail. For photos, use https://chat.flisk.si';
-  if (!(m.rawSize <= MAX_RAW_BYTES)) return reply(textOnly);
+  if (!(m.rawSize <= MAX_RAW_BYTES)) return reply(textOnly, 'no-text');
   const parsed = await PostalMime.parse(await new Response(m.raw).arrayBuffer(), { maxNestingDepth: 10, maxHeadersSize: 64 * 1024 });
   subject = oneLine(parsed.subject, 200);
   const text = (parsed.text || htmlWords(parsed.html ?? '')).trim();
-  if (!text) return reply(textOnly);
+  if (!text) return reply(textOnly, 'no-text');
 
   const max = env.AGENT_ANSWERS_PER_DAY === undefined ? ANSWERS_PER_DAY : Number(env.AGENT_ANSWERS_PER_DAY) || 0;
-  if (max < 1 || !(await take(env.DB, `${today}all`, max))) return reply("Today's free answers are used up. Please send your mail again tomorrow (the day starts at 00:00 UTC).");
+  if (max < 1 || !(await take(env.DB, `${today}all`, max))) return reply("Today's free answers are used up. Please send your mail again tomorrow (the day starts at 00:00 UTC).", 'day-used-up');
   let answer: string;
+  let outcome: Outcome = 'answered';
   try {
     answer = await ask(agent, { subject, text: text.slice(0, MAX_TEXT) }, env.AGENT_OPENROUTER_KEY!, deps.fetch ?? fetch);
     if (text.length > MAX_TEXT) answer += `\n\nYour mail was long, so I read only the first ${MAX_TEXT} characters.`;
   } catch (e) {
     await sendTrace(env, { route: '/agent-mail', kind: 'error', why: String((e as Error)?.message || e).slice(0, 100) }, deps.fetch);
+    outcome = 'model-failed';
     answer = 'I could not answer this time, because the free AI did not reply. Your mail was not kept, so please send it again later.';
   }
-  await reply(answer);
+  await reply(answer, outcome);
 }

@@ -4,11 +4,13 @@
 //
 // The domain has rules of its owner and of flisk-connectors. This never changes one: it adds a missing rule, takes away only a
 // rule that sends one address of mail.flisk.si to this Worker, and stops when somebody else's rule already has an agent's address.
+import { PREFIX } from '../src/agent-mail';
 import { AGENTS, type Agent } from '../src/agents';
 
 export const WORKER = 'flisk-bot';
 const ZONE = 'flisk.si';
 const DOMAIN = '@mail.flisk.si';
+export const DATABASE = 'ca854300-719e-4fc3-a0d9-11f7b9c11e73'; // of wrangler.toml; a test keeps the two the same
 
 export interface Rule {
   id?: string;
@@ -34,6 +36,20 @@ const idOf = (v: unknown) => {
   if (typeof v !== 'string' || !/^[0-9a-f]{32}$/.test(v)) throw new Error('Cloudflare answered with something that is not an id');
   return v;
 };
+
+/** The counters of the agents' mail in words. Counts only: this log is public, and the key of a person's counter is left out. */
+export function report(rows: { k: string; v: string }[]): string {
+  const days = new Map<string, { people: number; parts: string[] }>();
+  for (const { k, v } of rows) {
+    const [day, kind, what] = k.slice(PREFIX.length).split(':');
+    const d = days.get(day) ?? { people: 0, parts: [] };
+    days.set(day, d);
+    if (kind === 'from') d.people++;
+    else if (kind === 'all') d.parts.push(`asked the model ${Number(v)}`);
+    else if (kind === 'ended' && /^[a-z-]+$/.test(what ?? '')) d.parts.push(`${what} ${Number(v)}`);
+  }
+  return [...days].map(([day, d]) => `agent mail ${day}: people ${d.people}${d.parts.map((p) => `, ${p}`).join('')}`).join('\n') || 'agent mail: none yet';
+}
 
 export async function run(o: { token: string; f?: typeof fetch; say?: (s: string) => void; agents?: readonly Agent[] }) {
   const api = async (method: string, path: string, body?: unknown): Promise<any> => {
@@ -61,7 +77,15 @@ export async function run(o: { token: string; f?: typeof fetch; say?: (s: string
   for (const value of add) {
     await api('POST', path, { name: 'Flisk agent (flisk-sh/bot ADR 0001)', enabled: true, matchers: [{ type: 'literal', field: 'to', value }], actions: [{ type: 'worker', value: [WORKER] }] });
   }
-  (o.say ?? console.log)(`agent mail rules: ${add.length} made, ${drop.length} removed, ${rules.length} on the domain before`);
+  const say = o.say ?? console.log;
+  say(`agent mail rules: ${add.length} made, ${drop.length} removed, ${rules.length} on the domain before`);
+  // The rules are what the deploy needs; a report that fails is said and does not turn it red.
+  try {
+    const answer = await api('POST', `/accounts/${idOf(zone.account?.id)}/d1/database/${DATABASE}/query`, { sql: 'SELECT k, v FROM state WHERE k >= ? AND k < ? ORDER BY k', params: [PREFIX, `${PREFIX}~`] });
+    say(report(answer[0].results));
+  } catch {
+    say('::warning::agent mail: the counts could not be read');
+  }
 }
 
 if (import.meta.main) {
