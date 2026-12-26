@@ -74,6 +74,7 @@ A Flisk agent is one entry in `src/agents.ts`: a name, a mail address and a job 
 | Agent | Address | What it does |
 | --- | --- | --- |
 | Mara de Mara | `mara.de.mara@mail.flisk.si` | Reads your lab report before your teacher does, and says what is missing or unclear |
+| Zeno van Zanten | `zeno.van.zanten@mail.flisk.si` | Explains a maths or physics problem step by step, so that you can do the next one yourself |
 
 To add one, add an entry there. The deploy after the merge makes its mail rule (`scripts/agent-rules.ts`). `AGENT_MAIL = "0"` refuses every mail. All agents together give `AGENT_ANSWERS_PER_DAY` answers a day.
 

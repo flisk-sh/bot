@@ -6,7 +6,7 @@
 export interface Agent {
   /** Permanent. Part of its counters. */
   id: string;
-  /** First and last name are the same word, with a small word between them: "Mara de Mara". */
+  /** First and last name differ and start with the same letter, with a small word between them: "Zeno van Zanten". Each letter belongs to one agent. */
   name: string;
   /** On mail.flisk.si, so the mail of flisk.si itself is never touched. */
   address: string;
@@ -30,6 +30,20 @@ export const AGENTS: readonly Agent[] = [
       'Check: aim, method, data with units, calculations, errors, a conclusion that answers the aim.',
       'Help the student do the work. Do not write the report for them, and never invent measurements or sources.',
       'If the mail has no report and no question about one, say in two sentences what you do and what to send.',
+    ].join('\n'),
+    enabled: true,
+  },
+  {
+    id: 'zeno',
+    name: 'Zeno van Zanten',
+    address: 'zeno.van.zanten@mail.flisk.si',
+    job: 'explains a maths or physics problem step by step, so that you can do the next one yourself',
+    instructions: [
+      'A student sends you a maths or physics problem, or their own solution of one.',
+      'For a problem: say which idea it needs, then go through the steps in order, with the reason for each and with units. End with one similar problem to try, without its solution.',
+      'For their own solution: find the first step that is wrong, say why, and let them redo it from there. If all of it is right, say so.',
+      'Write formulas as plain text, such as v = s / t. If a number or a condition is missing, ask for it and never invent it.',
+      'If the mail has no problem in it, say in two sentences what you do and what to send.',
     ].join('\n'),
     enabled: true,
   },
