@@ -57,8 +57,11 @@ export function agentFor(to: string, agents: readonly Agent[] = AGENTS): Agent |
   return agents.find((a) => a.enabled && a.address === address) ?? null;
 }
 
-/** The name in the From line of its mails. Letters and spaces only: Cloudflare refused replies (E_VALIDATION_ERROR) while it had brackets. */
+/** The name in the From line of its mails. Letters and spaces only, so that no mail program can misread it. */
 export const fromName = (a: Agent) => `Flisk AI agent ${a.name}`;
+
+/** The address in the From line. Cloudflare refuses a reply from a subdomain ("mail from is not from the correct domain"), so it is on flisk.si; Reply-To has the real address. */
+export const fromAddress = (a: Agent) => a.address.replace('@mail.flisk.si', '@flisk.si');
 
 export const signature = (a: Agent) =>
   [

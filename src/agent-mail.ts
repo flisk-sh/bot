@@ -2,7 +2,7 @@
 // open a link or use a tool. The text of a mail is never stored; only counters are, for one day.
 // Off unless AGENT_MAIL is "1" and AGENT_OPENROUTER_KEY is there (flisk-sh/secrets makes it): then every mail is refused.
 import PostalMime from 'postal-mime';
-import { type Agent, agentFor, fromName, signature } from './agents';
+import { type Agent, agentFor, fromAddress, fromName, signature } from './agents';
 import type { D1Like } from './stores';
 import { sendTrace, type TraceEnv } from './trace';
 
@@ -23,7 +23,7 @@ export interface IncomingMail {
   raw: ReadableStream<Uint8Array>;
   rawSize: number;
   setReject(reason: string): void;
-  reply(mail: { from: { email: string; name: string }; subject: string; text: string; headers?: Record<string, string> }): Promise<unknown>;
+  reply(mail: { from: { email: string; name: string }; replyTo: { email: string; name: string }; subject: string; text: string; headers?: Record<string, string> }): Promise<unknown>;
 }
 
 export const ANSWERS_PER_DAY = 5;
@@ -135,7 +135,8 @@ export async function agentMail(m: IncomingMail, env: AgentMailEnv, deps: { fetc
   const reply = async (text: string, outcome: Outcome) => {
     try {
       await m.reply({
-        from: { email: agent.address, name: fromName(agent) },
+        from: { email: fromAddress(agent), name: fromName(agent) },
+        replyTo: { email: agent.address, name: fromName(agent) },
         subject: /^re:/i.test(subject) ? subject : `Re: ${subject || 'your mail'}`,
         text: `${text}\n\n${signature(agent)}\n`,
         headers: { 'Auto-Submitted': 'auto-replied' },

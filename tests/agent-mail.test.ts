@@ -43,7 +43,8 @@ test('a mail gets one answer, signed as an AI agent', async () => {
   const { replies, rejected } = await w.send();
   expect(rejected).toBeNull();
   expect(replies).toHaveLength(1);
-  expect(replies[0].from).toEqual({ email: 'mara.de.mara@mail.flisk.si', name: 'Flisk AI agent Mara de Mara' });
+  expect(replies[0].from).toEqual({ email: 'mara.de.mara@flisk.si', name: 'Flisk AI agent Mara de Mara' }); // Cloudflare refuses a From on a subdomain
+  expect(replies[0].replyTo).toEqual({ email: 'mara.de.mara@mail.flisk.si', name: 'Flisk AI agent Mara de Mara' });
   expect(replies[0].subject).toBe('Re: My report');
   expect(replies[0].text).toStartWith('Good aim.');
   expect(replies[0].text).toContain('I am an AI agent made by Flisk, not a person.');
@@ -171,7 +172,7 @@ test('every agent says it is an AI, and has a name and an address of the agreed 
     if (a.id !== 'mara') expect(first).not.toBe(last); // Mara is from before this rule, and keeps her name
     expect(a.address).toBe(`${a.name.toLowerCase().replaceAll(' ', '.')}@mail.flisk.si`);
     expect(signature(a)).toContain('AI agent');
-    expect(fromName(a)).toMatch(/^[\p{L} ]+$/u); // anything else in the From name can make Cloudflare refuse the reply
+    expect(fromName(a)).toMatch(/^[\p{L} ]+$/u)
   }
 });
 
