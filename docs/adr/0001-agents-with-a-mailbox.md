@@ -25,7 +25,7 @@ What was there already: this Worker (a database, limits, a deploy), mail for `ma
 1. **The list is `src/agents.ts`.** First and last name differ and start with the same letter, with a small word between them (the owner's rule since 2026-12-26). Each letter belongs to one agent, so no two share their initials. Mara de Mara is older than the rule and keeps her name. The address follows from the name.
 2. **Mail routing is `scripts/agent-rules.ts`**, which runs after each deploy. It makes one Cloudflare rule for each agent and takes away the rule of an agent that is switched off. It stops when an address already has somebody else's rule, and it never changes such a rule.
 3. **An agent only answers.** One mail in, at most one answer, to the person who wrote. It has no tools, opens no links, reads no attachments and cannot write first.
-4. **It says what it is.** The From name ends in "(Flisk AI agent)", and the code, not the model, puts the signature under every mail.
+4. **It says what it is.** The From name starts with "Flisk AI agent", and the code, not the model, puts the signature under every mail.
 5. **One key for all agents**, `AGENT_OPENROUTER_KEY`, made and replaced by flisk-sh/secrets, at most 1 dollar a month, free models only.
 6. **No accounts in an agent's name**, at OpenRouter or anywhere else. OpenRouter's [terms](https://openrouter.ai/terms) (section 7) forbid false identities and several accounts for one user to get around limits. Its [FAQ](https://openrouter.ai/docs/faq) ties the free limit to credits: 50 requests a day, or 1,000 once 10 credits were bought.
 7. **Limits, for a UTC day:** 5 answers for everybody together, 3 mails for one person. Mails from programs are dropped, so two machines never write to each other.

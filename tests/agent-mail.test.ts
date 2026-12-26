@@ -2,7 +2,7 @@
 import { Database } from 'bun:sqlite';
 import { expect, test } from 'bun:test';
 import { refusal, type AgentMailEnv, agentMail, ANSWERS_PER_DAY, type IncomingMail, MAILS_PER_SENDER } from '../src/agent-mail';
-import { AGENTS, agentFor, signature } from '../src/agents';
+import { AGENTS, agentFor, fromName, signature } from '../src/agents';
 import { D1_SCHEMA, type D1Like } from '../src/stores';
 
 const mara = AGENTS[0];
@@ -43,7 +43,7 @@ test('a mail gets one answer, signed as an AI agent', async () => {
   const { replies, rejected } = await w.send();
   expect(rejected).toBeNull();
   expect(replies).toHaveLength(1);
-  expect(replies[0].from).toEqual({ email: 'mara.de.mara@mail.flisk.si', name: 'Mara de Mara (Flisk AI agent)' });
+  expect(replies[0].from).toEqual({ email: 'mara.de.mara@mail.flisk.si', name: 'Flisk AI agent Mara de Mara' });
   expect(replies[0].subject).toBe('Re: My report');
   expect(replies[0].text).toStartWith('Good aim.');
   expect(replies[0].text).toContain('I am an AI agent made by Flisk, not a person.');
@@ -136,13 +136,13 @@ test('when the model fails, the person is told, and hears nothing of the reason'
 
 test('a reply Cloudflare refuses ends the mail; only a passing problem is tried again', async () => {
   const refused = (await world().send({ replyError: 'E_FIELD_MISSING' })).rejected;
-  expect(refused).toContain('a fault at Flisk, not in your mail (E_FIELD_MISSING)');
+  expect(refused).toContain('a fault at Flisk, not in your mail (E_FIELD_MISSING no)');
   expect(refused).not.toContain('DMARC');
   await expect(world().send({ replyError: 'E_TEMPORARY_AUTHENTICATION_ERROR' })).rejects.toThrow();
 });
 
 test('the reason of a refused reply has no address and no text of a mail', () => {
-  expect(refusal(Object.assign(new Error('x'), { code: 'E_SENDER_NOT_VERIFIED' }))).toBe('E_SENDER_NOT_VERIFIED');
+  expect(refusal(Object.assign(new Error('x'), { code: 'E_SENDER_NOT_VERIFIED' }))).toBe('E_SENDER_NOT_VERIFIED x');
   expect(refusal(new Error('original email from <Ann ann@example.com> "My report" is not DMARC valid: 550'))).toBe('original email from is not DMARC valid');
   expect(refusal(Object.assign(new Error(''), { code: 'ann@example.com' }))).toBe('no reason given');
   expect(refusal(null)).toBe('no reason given');
@@ -155,7 +155,7 @@ test('how a mail ended is counted', async () => {
   await good.send({ body: '' });
   await good.send({ replyError: 'E_FIELD_MISSING' });
   await good.send();
-  expect(ended(good)).toEqual(['answered 1', 'no-text 1', 'E_FIELD_MISSING 1', 'too-many-from-one 1']);
+  expect(ended(good)).toEqual(['answered 1', 'no-text 1', 'E_FIELD_MISSING no 1', 'too-many-from-one 1']);
   const bad = world({}, () => new Response('busy', { status: 429 }));
   await bad.send();
   expect(ended(bad)).toEqual(['model-failed 1']);
@@ -171,6 +171,7 @@ test('every agent says it is an AI, and has a name and an address of the agreed 
     if (a.id !== 'mara') expect(first).not.toBe(last); // Mara is from before this rule, and keeps her name
     expect(a.address).toBe(`${a.name.toLowerCase().replaceAll(' ', '.')}@mail.flisk.si`);
     expect(signature(a)).toContain('AI agent');
+    expect(fromName(a)).toMatch(/^[\p{L} ]+$/u); // anything else in the From name can make Cloudflare refuse the reply
   }
 });
 
