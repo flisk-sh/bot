@@ -46,7 +46,7 @@ export function report(rows: { k: string; v: string }[]): string {
     days.set(day, d);
     if (kind === 'from') d.people++;
     else if (kind === 'all') d.parts.push(`asked the model ${Number(v)}`);
-    else if (kind === 'ended' && /^[a-z-]+$/.test(what ?? '')) d.parts.push(`${what} ${Number(v)}${/^[A-Za-z_ ]{1,170}$/.test(why ?? '') ? ` (${why})` : ''}`);
+    else if (kind === 'ended' && /^[a-z-]+$/.test(what ?? '')) d.parts.push(`${what} ${Number(v)}${/^[A-Za-z0-9_ ]{1,170}$/.test(why ?? '') ? ` (${why})` : ''}`);
   }
   return [...days].map(([day, d]) => `agent mail ${day}: people ${d.people}${d.parts.map((p) => `, ${p}`).join('')}`).join('\n') || 'agent mail: none yet';
 }

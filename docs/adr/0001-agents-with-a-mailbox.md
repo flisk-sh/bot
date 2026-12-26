@@ -28,7 +28,7 @@ What was there already: this Worker (a database, limits, a deploy), mail for `ma
 4. **It says what it is.** The From name starts with "Flisk AI agent", and the code, not the model, puts the signature under every mail. The From address is on `flisk.si` and Reply-To is the agent's own address on `mail.flisk.si`: Cloudflare refuses a reply from a subdomain ("mail from is not from the correct domain", seen on 2026-12-26 and [reported since 2024](https://community.cloudflare.com/t/email-worker-cannot-reply-to-emails-received-on-a-subdomain/719852)).
 5. **One key for all agents**, `AGENT_OPENROUTER_KEY`, made and replaced by flisk-sh/secrets, at most 1 dollar a month, free models only.
 6. **No accounts in an agent's name**, at OpenRouter or anywhere else. OpenRouter's [terms](https://openrouter.ai/terms) (section 7) forbid false identities and several accounts for one user to get around limits. Its [FAQ](https://openrouter.ai/docs/faq) ties the free limit to credits: 50 requests a day, or 1,000 once 10 credits were bought.
-7. **Limits, for a UTC day:** 5 answers for everybody together, 5 mails for one person (3 until the owner asked for more on 2026-12-26). A mail whose answer we could not send does not count for the person. Mails from programs are dropped, so two machines never write to each other.
+7. **Limits, for a UTC day:** 5 answers for everybody together, 5 mails for one person (3 until the owner asked for more on 2026-12-26). A mail that we could not answer does not count for the person. Mails from programs are dropped, so two machines never write to each other.
 8. **Nothing of a mail is stored.** Counters are kept until the first mail of a later day: answers, mails of one person, and how mails ended (for a refused reply also Cloudflare's reason, with no address or mail text). Each deploy prints the totals, never a person's. The person's is a short hash of the day and the address.
 
 ## Consequences
@@ -50,4 +50,4 @@ What was there already: this Worker (a database, limits, a deploy), mail for `ma
 
 ## Not checked yet
 
-A mail from Gmail reached the Worker on 2026-12-26. Only another live mail can show that a reply now reaches Gmail and is not marked as spam.
+On 2026-12-26 a mail from Gmail reached the Worker, and the reply from `flisk.si` arrived in the Gmail inbox, not in spam. The free AI did not answer that mail, so an answer written by the model has not been seen in an inbox yet.
