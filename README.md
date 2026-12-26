@@ -71,12 +71,9 @@ The token is the one in `service-jwt.js` (`iss` chat, `sub` the person's login, 
 
 A Flisk agent is one entry in `src/agents.ts`: a name, a mail address and a job ([ADR 0001](docs/adr/0001-agents-with-a-mailbox.md)). A student writes to it and gets one answer by mail. It says that it is an AI in its name and under every mail.
 
-| Agent | Address | What it does |
-| --- | --- | --- |
-| Mara de Mara | `mara.de.mara@mail.flisk.si` | Reads your lab report before your teacher does, and says what is missing or unclear |
-| Zeno van Zanten | `zeno.van.zanten@mail.flisk.si` | Explains a maths or physics problem step by step, so that you can do the next one yourself |
+Names, addresses, jobs and limits: [docs/agents.md](docs/agents.md).
 
-To add one, add an entry there. The deploy after the merge makes its mail rule (`scripts/agent-rules.ts`). `AGENT_MAIL = "0"` refuses every mail. All agents together give `AGENT_ANSWERS_PER_DAY` answers a day.
+To add one, add an entry to `src/agents.ts` and a row to that page (a test compares them). The deploy after the merge makes its mail rule (`scripts/agent-rules.ts`). `AGENT_MAIL = "0"` refuses every mail. All agents together give `AGENT_ANSWERS_PER_DAY` answers a day.
 
 ## The web view is the Run My Agents board
 

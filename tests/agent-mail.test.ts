@@ -2,7 +2,7 @@
 import { Database } from 'bun:sqlite';
 import { expect, test } from 'bun:test';
 import { refusal, type AgentMailEnv, agentMail, ANSWERS_PER_DAY, type IncomingMail, MAILS_PER_SENDER } from '../src/agent-mail';
-import { AGENTS, agentFor, fromName, signature } from '../src/agents';
+import { AGENTS, agentFor, fromAddress, fromName, signature } from '../src/agents';
 import { D1_SCHEMA, type D1Like } from '../src/stores';
 
 const mara = AGENTS[0];
@@ -174,6 +174,15 @@ test('how a mail ended is counted', async () => {
   const bad = world({}, () => new Response('busy', { status: 429 }));
   await bad.send();
   expect(ended(bad)).toEqual(['model-failed 1']);
+});
+
+test('docs/agents.md lists the same agents and limits as the code', async () => {
+  const page = await Bun.file(new URL('../docs/agents.md', import.meta.url)).text();
+  const rows = page.split('\n').filter((l) => l.startsWith('| ') && l.includes('@'));
+  expect(rows).toEqual(AGENTS.filter((a) => a.enabled).map((a) => `| ${a.name} | \`${a.address}\` | \`${fromAddress(a)}\` | ${a.job} |`));
+  const toml = Bun.TOML.parse(await Bun.file(new URL('../wrangler.toml', import.meta.url)).text()) as { vars: Record<string, string> };
+  expect(page).toContain(`All agents together give ${toml.vars.AGENT_ANSWERS_PER_DAY} answers a day.`);
+  expect(page).toContain(`One person can send ${MAILS_PER_SENDER} mails a day.`);
 });
 
 test('every agent says it is an AI, and has a name and an address of the agreed kind', () => {
