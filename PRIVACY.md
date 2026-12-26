@@ -17,7 +17,7 @@ A lab (a long job that waits for a person) keeps, in the `sessions` table under 
 
 ## Mail to an agent
 
-When you write to a Flisk agent, such as mara.de.mara@mail.flisk.si, the subject and the text of your mail go to a free AI model through OpenRouter (openrouter.ai), which writes the answer. Attachments are not read. This app does not store your mail, your address or the answer. It keeps two counters: how many answers were given that day, and how many mails came from you, under a short hash of the day and your address. They are deleted with the first mail of a later day. Cloudflare carries the mail.
+When you write to a Flisk agent, such as mara.de.mara@mail.flisk.si, the subject and the text of your mail go to a free AI model through OpenRouter (openrouter.ai), which writes the answer. Attachments are not read. This app does not store your mail, your address or the answer. It keeps counters: how many answers were given that day, how the day's mails ended (for example "answered"), and how many mails came from you, under a short hash of the day and your address. They are deleted with the first mail of a later day. Cloudflare carries the mail.
 
 ## Cookies
 

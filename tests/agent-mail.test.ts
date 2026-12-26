@@ -96,7 +96,7 @@ test('the daily number can be set to none', async () => {
 test('nothing of the mail is stored: not the address, not the text', async () => {
   const w = world();
   await w.send({ subject: 'Secret subject', body: 'Secret body' });
-  expect(w.rows()).toHaveLength(2);
+  expect(w.rows().map((r) => r.k.replace(/from:.*/, 'from'))).toEqual(['agent-mail:2026-12-26:all', 'agent-mail:2026-12-26:ended:answered', 'agent-mail:2026-12-26:from']);
   expect(JSON.stringify(w.rows())).not.toMatch(/ann|example|secret/i);
 });
 
@@ -137,6 +137,19 @@ test('when the model fails, the person is told, and hears nothing of the reason'
 test('a reply Cloudflare refuses ends the mail; only a passing problem is tried again', async () => {
   expect((await world().send({ replyError: 'E_FIELD_MISSING' })).rejected).toContain('DMARC');
   await expect(world().send({ replyError: 'E_TEMPORARY_AUTHENTICATION_ERROR' })).rejects.toThrow();
+});
+
+test('how a mail ended is counted', async () => {
+  const ended = (w: ReturnType<typeof world>) => w.rows().filter((r) => r.k.includes(':ended:')).map((r) => `${r.k.split(':').at(-1)} ${r.v}`);
+  const good = world();
+  await good.send();
+  await good.send({ body: '' });
+  await good.send({ replyError: 'E_FIELD_MISSING' });
+  await good.send();
+  expect(ended(good)).toEqual(['answered 1', 'no-text 1', 'reply-refused 1', 'too-many-from-one 1']);
+  const bad = world({}, () => new Response('busy', { status: 429 }));
+  await bad.send();
+  expect(ended(bad)).toEqual(['model-failed 1']);
 });
 
 test('every agent says it is an AI, and has a name and an address of the agreed kind', () => {
