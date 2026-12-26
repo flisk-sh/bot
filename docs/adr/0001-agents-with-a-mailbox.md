@@ -4,7 +4,7 @@
 
 ## Status
 
-Proposed. Merging it puts the first agent live. That is the owner's choice, because it opens a mail address to everybody.
+Accepted (2026-12-26, by the owner: "Yes, put Mara live").
 
 ## In short
 
@@ -21,8 +21,8 @@ What was there already: this Worker (a database, limits, a deploy), mail for `ma
 
 ## Decision
 
-1. **The list is `src/agents.ts`.** First and last name are the same word with a small word between them. The address follows from the name. A test keeps the list and `wrangler.toml` the same.
-2. **Mail routing is the `addresses` line in `wrangler.toml`.** A deploy makes one Cloudflare rule for each address. In CI Wrangler stops when an address already has another owner's rule, and it never changes that rule.
+1. **The list is `src/agents.ts`.** First and last name are the same word with a small word between them. The address follows from the name.
+2. **Mail routing is `scripts/agent-rules.ts`**, which runs after each deploy. It makes one Cloudflare rule for each agent and takes away the rule of an agent that is switched off. It stops when an address already has somebody else's rule, and it never changes such a rule.
 3. **An agent only answers.** One mail in, at most one answer, to the person who wrote. It has no tools, opens no links, reads no attachments and cannot write first.
 4. **It says what it is.** The From name ends in "(Flisk AI agent)", and the code, not the model, puts the signature under every mail.
 5. **One key for all agents**, `AGENT_OPENROUTER_KEY`, made and replaced by flisk-sh/secrets, at most 1 dollar a month, free models only.
@@ -36,11 +36,12 @@ What was there already: this Worker (a database, limits, a deploy), mail for `ma
 - A free model reads what students send. The signature says so, and so does `PRIVACY.md`.
 - Anybody can use up the day's 5 answers. The cost is that others wait until tomorrow.
 - **The deploy token of this repository can now change the mail rules of flisk.si.** Connectors ADR 0147 keeps such a token away from a Worker that reads mail. That still holds: GitHub Actions has this one, the Worker does not. But whoever can change this repository's workflows could redirect mail of flisk.si.
-- **Taking one away:** set `enabled: false`; its address then refuses mail. Do not remove its address: Wrangler wants a person to confirm a deleted rule, so the deploy would turn red.
+- **Taking one away:** set `enabled: false`, or delete the entry. The next deploy takes its mail rule away.
 - **Room for more:** a domain can have 200 mail rules and connectors may use 150. So about 40 agents fit this way. For hundreds, one address with a tag for each agent (`agents+mara@...`) needs one rule; Cloudflare calls it subaddressing and has a setting for it.
 
 ## Considered options
 
+- **The `addresses` line of Wrangler.** Tried first. Wrangler plans it with a call for the whole account, and Cloudflare refused that call to our deploy token. Which permission it needs is not documented, and a wider token is not worth one line less code.
 - **The mailbox of connectors.** It belongs to one task of one person and never sends. An agent for everybody breaks both rules.
 - **A repository and a Worker for each agent.** Ten deploys, ten tokens and ten databases for ten lines of text.
 - **A key for each agent.** OpenRouter counts the account, so it gives no more answers, and there are more keys to replace.
@@ -48,4 +49,4 @@ What was there already: this Worker (a database, limits, a deploy), mail for `ma
 
 ## Not checked yet
 
-Only a live mail can show these: that Cloudflare accepts the address on the subdomain from a deploy, that the token's permission is enough for it, and that a reply reaches Gmail and is not marked as spam. After the merge, send one mail and look.
+Only a live mail can show these: that a mail reaches the Worker, and that a reply reaches Gmail and is not marked as spam.

@@ -17,6 +17,7 @@ jobs:
     uses: flisk-sh/.github/.github/workflows/deploy-worker.yml@main
     with:
       url: https://bot.flisk.si
+      after_deploy: bun scripts/agent-rules.ts # the mail rules of the agents, with the token this job already has (ADR 0001)
     secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

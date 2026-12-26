@@ -74,7 +74,7 @@ export default {
   // Every response carries the baseline security headers (see security-headers.ts). The root answers 404 JSON for any path the bot
   // does not know, and those errors get the headers too.
   fetch: async (req: Request, env: Env) => withSecurityHeaders(await botFor(env).handle(req)),
-  // Mail to a Flisk agent, for the addresses in wrangler.toml (agents.ts, ADR 0001).
+  // Mail to a Flisk agent, for the addresses in agents.ts (ADR 0001).
   async email(message: IncomingMail, env: Env) {
     try {
       await agentMail(message, env);
