@@ -28,8 +28,8 @@ export interface IncomingMail {
 
 export const ANSWERS_PER_DAY = 5;
 export const MAILS_PER_SENDER = 5; // as many as all agents answer in a day, so the day's answers are the real limit
-const MAX_RAW_BYTES = 256 * 1024;
-const MAX_TEXT = 12_000;
+export const MAX_RAW_BYTES = 256 * 1024;
+export const MAX_TEXT = 12_000;
 const MAX_ANSWER = 8000;
 // Free models only. OpenRouter goes to the next one by itself when one is busy, within one request.
 const MODELS = ['nvidia/nemotron-3-ultra-550b-a55b:free', 'google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free'];
