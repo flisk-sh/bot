@@ -101,7 +101,8 @@ async function ask(a: Agent, mail: { subject: string; text: string }, key: strin
   });
   const body = (await res.json().catch(() => null)) as { error?: unknown; choices?: { message?: { content?: unknown } }[] } | null;
   // The status only: a provider's message can quote the mail.
-  if (!res.ok || body?.error) throw new Error(`OpenRouter answered ${res.status}`);
+  const inside = Number((body?.error as { code?: unknown } | undefined)?.code); // an error can come with status 200
+  if (!res.ok || body?.error) throw new Error(`OpenRouter answered ${res.ok && inside >= 400 && inside <= 599 ? inside : res.status}`);
   const text = body?.choices?.[0]?.message?.content;
   if (typeof text !== 'string' || !text.trim()) throw new Error('OpenRouter sent an empty answer');
   return text.trim().slice(0, MAX_ANSWER);
@@ -133,7 +134,9 @@ export async function agentMail(m: IncomingMail, env: AgentMailEnv, deps: { fetc
   }
 
   let subject = '';
-  const reply = async (text: string, outcome: Outcome) => {
+  /** For a mail we could not answer: it does not use up one of the person's mails. The answer it cost still counts for the day, so this cannot go on for ever. */
+  const giveBack = () => env.DB.prepare('UPDATE state SET v = CAST(CAST(v AS INTEGER) - 1 AS TEXT) WHERE k = ? AND CAST(v AS INTEGER) > 0').bind(fromSender).run().then(() => {}, () => {});
+  const reply = async (text: string, outcome: Outcome, failed = '') => {
     try {
       await m.reply({
         from: { email: fromAddress(agent), name: fromName(agent) },
@@ -142,7 +145,8 @@ export async function agentMail(m: IncomingMail, env: AgentMailEnv, deps: { fetc
         text: `${text}\n\n${signature(agent)}\n`,
         headers: { 'Auto-Submitted': 'auto-replied' },
       });
-      await ended(outcome);
+      await ended(outcome, failed);
+      if (outcome === 'model-failed') await giveBack();
     } catch (e) {
       const code = String((e as { code?: string })?.code || '');
       const why = refusal(e);
@@ -151,8 +155,7 @@ export async function agentMail(m: IncomingMail, env: AgentMailEnv, deps: { fetc
       if (code.startsWith('E_TEMPORARY')) throw e;
       await sendTrace(env, { route: '/agent-mail', kind: 'error', why: `a reply was refused: ${why}` }, deps.fetch);
       const theirs = /dmarc/i.test(why);
-      // Our fault, so it does not use up one of the person's mails. The answer it cost still counts for the day, so this cannot go on for ever.
-      if (!theirs) await env.DB.prepare('UPDATE state SET v = CAST(CAST(v AS INTEGER) - 1 AS TEXT) WHERE k = ? AND CAST(v AS INTEGER) > 0').bind(fromSender).run().catch(() => {});
+      if (!theirs) await giveBack();
       m.setReject(theirs
         ? 'I could not answer: your mail service does not prove who sent this mail (DMARC). Please write from another address.'
         : `I got your mail, but my answer could not be sent. This is a fault at Flisk, not in your mail (${why}).`);
@@ -170,13 +173,19 @@ export async function agentMail(m: IncomingMail, env: AgentMailEnv, deps: { fetc
   if (max < 1 || !(await take(env.DB, `${today}all`, max))) return reply("Today's free answers are used up. Please send your mail again tomorrow (the day starts at 00:00 UTC).", 'day-used-up');
   let answer: string;
   let outcome: Outcome = 'answered';
+  let failed = '';
   try {
     answer = await ask(agent, { subject, text: text.slice(0, MAX_TEXT) }, env.AGENT_OPENROUTER_KEY!, deps.fetch ?? fetch);
     if (text.length > MAX_TEXT) answer += `\n\nYour mail was long, so I read only the first ${MAX_TEXT} characters.`;
   } catch (e) {
     await sendTrace(env, { route: '/agent-mail', kind: 'error', why: String((e as Error)?.message || e).slice(0, 100) }, deps.fetch);
     outcome = 'model-failed';
-    answer = 'I could not answer this time, because the free AI did not reply. Your mail was not kept, so please send it again later.';
+    const status = String((e as Error)?.message).match(/^OpenRouter answered (\d{3})$/)?.[1];
+    failed = status ? `status ${status}` : (e as Error)?.name === 'TimeoutError' ? 'too slow' : 'no answer';
+    // 429: busy, or the day's free answers of the whole account are gone. OpenRouter does not say which in the status.
+    answer = status === '429'
+      ? "I could not answer, because the free AI is busy or used up for today. It starts again at 00:00 UTC. Your mail was not kept, so please send it again after that."
+      : 'I could not answer this time, because the free AI did not reply. Your mail was not kept, so please send it again later.';
   }
-  await reply(answer, outcome);
+  await reply(answer, outcome, failed);
 }

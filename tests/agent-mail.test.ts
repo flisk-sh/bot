@@ -130,7 +130,7 @@ test('a mail that is too big or has no text is told so, and costs no answer', as
 test('when the model fails, the person is told, and hears nothing of the reason', async () => {
   for (const answer of [() => new Response('busy', { status: 429 }), () => Response.json({ error: { message: 'boom' } }), () => Response.json({ choices: [{ message: { content: ' ' } }] })]) {
     const { replies } = await world({}, answer).send();
-    expect(replies[0].text).toContain('could not answer this time');
+    expect(replies[0].text).toMatch(/^I could not answer/);
     expect(replies[0].text).not.toMatch(/boom|429/);
   }
 });
@@ -173,7 +173,11 @@ test('how a mail ended is counted', async () => {
   expect(ended(good)).toEqual(['answered 4', 'no-text 1', 'E_FIELD_MISSING no 1', 'too-many-from-one 1']);
   const bad = world({}, () => new Response('busy', { status: 429 }));
   await bad.send();
-  expect(ended(bad)).toEqual(['model-failed 1']);
+  expect(ended(bad)).toEqual(['status 429 1']);
+  const inside = world({}, () => Response.json({ error: { code: 429, message: 'busy' } }));
+  expect((await inside.send()).replies[0].text).toContain('starts again at 00:00 UTC');
+  expect(ended(inside)).toEqual(['status 429 1']);
+  expect(bad.rows().find((r) => r.k.includes(':from:'))?.v).toBe('0'); // not the person's fault
 });
 
 test('docs/agents.md lists the same agents and limits as the code', async () => {
