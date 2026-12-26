@@ -57,8 +57,8 @@ export function agentFor(to: string, agents: readonly Agent[] = AGENTS): Agent |
   return agents.find((a) => a.enabled && a.address === address) ?? null;
 }
 
-/** The name in the From line of its mails. */
-export const fromName = (a: Agent) => `${a.name} (Flisk AI agent)`;
+/** The name in the From line of its mails. Letters and spaces only: Cloudflare refused replies (E_VALIDATION_ERROR) while it had brackets. */
+export const fromName = (a: Agent) => `Flisk AI agent ${a.name}`;
 
 export const signature = (a: Agent) =>
   [
