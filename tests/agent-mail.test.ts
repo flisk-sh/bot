@@ -143,7 +143,9 @@ test('every agent says it is an AI, and has a name and an address of the agreed 
   expect(new Set(AGENTS.map((a) => a.address)).size).toBe(AGENTS.length);
   expect(new Set(AGENTS.map((a) => a.id)).size).toBe(AGENTS.length);
   for (const a of AGENTS) {
-    expect(a.name).toMatch(/^(\p{Lu}\p{L}+) \p{Ll}+ \1$/u); // the same first and last name, a small word between
+    const [, first, last] = a.name.match(/^(\p{Lu}\p{L}+) \p{Ll}+ (\p{Lu}\p{L}+)$/u) ?? []; // a small word between
+    expect(first[0]).toBe(last[0]);
+    if (a.id !== 'mara') expect(first).not.toBe(last); // Mara is from before this rule, and keeps her name
     expect(a.address).toBe(`${a.name.toLowerCase().replaceAll(' ', '.')}@mail.flisk.si`);
     expect(signature(a)).toContain('AI agent');
   }

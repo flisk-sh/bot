@@ -10,6 +10,7 @@ Accepted (2026-12-26, by the owner: "Yes, put Mara live").
 
 - **A Flisk agent is one entry in a list**: a name, a mail address and a job. The next nine are nine more entries.
 - **The first one is Mara de Mara**, `mara.de.mara@mail.flisk.si`. A student mails a lab report and gets back what is missing or unclear.
+- **The second is Milo van Maren**, `milo.van.maren@mail.flisk.si`. He explains a maths or physics problem step by step.
 - **It says that it is an AI**, in its name and under every mail.
 - **It uses Flisk's one OpenRouter account**, at most 5 answers a day for all agents together.
 
@@ -21,7 +22,7 @@ What was there already: this Worker (a database, limits, a deploy), mail for `ma
 
 ## Decision
 
-1. **The list is `src/agents.ts`.** First and last name are the same word with a small word between them. The address follows from the name.
+1. **The list is `src/agents.ts`.** First and last name differ and start with the same letter, with a small word between them (the owner's rule since 2026-12-26). Mara de Mara is older than the rule and keeps her name. The address follows from the name.
 2. **Mail routing is `scripts/agent-rules.ts`**, which runs after each deploy. It makes one Cloudflare rule for each agent and takes away the rule of an agent that is switched off. It stops when an address already has somebody else's rule, and it never changes such a rule.
 3. **An agent only answers.** One mail in, at most one answer, to the person who wrote. It has no tools, opens no links, reads no attachments and cannot write first.
 4. **It says what it is.** The From name ends in "(Flisk AI agent)", and the code, not the model, puts the signature under every mail.
