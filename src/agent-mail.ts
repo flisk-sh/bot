@@ -27,7 +27,7 @@ export interface IncomingMail {
 }
 
 export const ANSWERS_PER_DAY = 5;
-export const MAILS_PER_SENDER = 3;
+export const MAILS_PER_SENDER = 5; // as many as all agents answer in a day, so the day's answers are the real limit
 const MAX_RAW_BYTES = 256 * 1024;
 const MAX_TEXT = 12_000;
 const MAX_ANSWER = 8000;
@@ -126,7 +126,8 @@ export async function agentMail(m: IncomingMail, env: AgentMailEnv, deps: { fetc
   await env.DB.prepare('DELETE FROM state WHERE k >= ? AND k < ?').bind(PREFIX, today).run(); // counters of earlier days
   const sender = await hash(`${day} ${m.from.toLowerCase()}`);
   const ended = (o: Outcome, why = '') => take(env.DB, `${today}ended:${o}${why && `:${why}`}`, 1_000_000).then(() => {}, () => {}); // counting must never stop a mail
-  if (!(await take(env.DB, `${today}from:${sender}`, MAILS_PER_SENDER))) {
+  const fromSender = `${today}from:${sender}`;
+  if (!(await take(env.DB, fromSender, MAILS_PER_SENDER))) {
     await ended('too-many-from-one');
     return m.setReject(`This agent answers ${MAILS_PER_SENDER} mails a day for each person. Please write again tomorrow.`);
   }
@@ -149,7 +150,10 @@ export async function agentMail(m: IncomingMail, env: AgentMailEnv, deps: { fetc
       // Thrown on, the sender's server tries again later, and every try costs an answer. So only for what can pass by itself.
       if (code.startsWith('E_TEMPORARY')) throw e;
       await sendTrace(env, { route: '/agent-mail', kind: 'error', why: `a reply was refused: ${why}` }, deps.fetch);
-      m.setReject(/dmarc/i.test(why)
+      const theirs = /dmarc/i.test(why);
+      // Our fault, so it does not use up one of the person's mails. The answer it cost still counts for the day, so this cannot go on for ever.
+      if (!theirs) await env.DB.prepare('UPDATE state SET v = CAST(CAST(v AS INTEGER) - 1 AS TEXT) WHERE k = ? AND CAST(v AS INTEGER) > 0').bind(fromSender).run().catch(() => {});
+      m.setReject(theirs
         ? 'I could not answer: your mail service does not prove who sent this mail (DMARC). Please write from another address.'
         : `I got your mail, but my answer could not be sent. This is a fault at Flisk, not in your mail (${why}).`);
     }
