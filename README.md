@@ -67,6 +67,16 @@ Routes (all answer 404 unless the call carries a service token from chat for the
 
 The token is the one in `service-jwt.js` (`iss` chat, `sub` the person's login, `aud` this bot's origin `BOT_ORIGIN`, default https://bot.flisk.si). The bot needs chat's public key `FS1_PUB_CHAT_<time>`, which flisk-sh/secrets sets. Without it every lab route stays closed. Labs never show on the public session routes or the board.
 
+## Agents with a mailbox
+
+A Flisk agent is one entry in `src/agents.ts`: a name, a mail address and a job ([ADR 0001](docs/adr/0001-agents-with-a-mailbox.md)). A student writes to it and gets one answer by mail. It says that it is an AI in its name and under every mail.
+
+| Agent | Address | What it does |
+| --- | --- | --- |
+| Mara de Mara | `mara.de.mara@mail.flisk.si` | Reads your lab report before your teacher does, and says what is missing or unclear |
+
+To add one, add an entry there and its address to `addresses` in `wrangler.toml`. The merge makes the mail rule. `AGENT_MAIL = "0"` refuses every mail. All agents together give `AGENT_ANSWERS_PER_DAY` answers a day.
+
 ## The web view is the Run My Agents board
 
 The page at https://bot.flisk.si is the real [Run My Agents](https://github.com/flisk-sh/run-my-agents) board. `bun scripts/sync-rma.ts [path to run-my-agents]` generates `src/rma.generated.ts` from a run-my-agents checkout (default `../run-my-agents`); `rma.ts` turns the bot's sessions into the JSON the board reads. To pick up board changes, run the script again and redeploy.

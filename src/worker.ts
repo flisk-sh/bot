@@ -1,5 +1,6 @@
 // Flisk Bot as a Cloudflare Worker (bot.flisk.si): the same app as index.ts, sessions in D1. A Worker cannot keep a
 // timer, so a cron trigger runs one pass of the work loop and the idle sweep.
+import { agentMail, type AgentMailEnv, type IncomingMail } from './agent-mail';
 import { createBot } from './app';
 import { fleetFrom, wolfModel } from './brain';
 import { boardProof } from './jobs';
@@ -11,7 +12,7 @@ import { callersWithKeys } from './service-jwt.js';
 import { LAB_CALLERS } from './lab-routes';
 import { xPass, type XEnv } from './x';
 
-interface Env extends TraceEnv, Omit<XEnv, 'DB'>, Omit<BskyEnv, 'DB'> {
+interface Env extends TraceEnv, Omit<XEnv, 'DB'>, Omit<BskyEnv, 'DB'>, Omit<AgentMailEnv, 'DB'> {
   DB: D1Like;
   JOBS_URL: string;
   JOBS_PUBLIC_URL?: string;
@@ -73,6 +74,16 @@ export default {
   // Every response carries the baseline security headers (see security-headers.ts). The root answers 404 JSON for any path the bot
   // does not know, and those errors get the headers too.
   fetch: async (req: Request, env: Env) => withSecurityHeaders(await botFor(env).handle(req)),
+  // Mail to a Flisk agent, for the addresses in wrangler.toml (agents.ts, ADR 0001).
+  async email(message: IncomingMail, env: Env) {
+    try {
+      await agentMail(message, env);
+    } catch (e) {
+      // Thrown on, so Cloudflare tells the sender's server to try again: a refused reply or a broken mail is not hidden.
+      await sendTrace(env, { route: '/agent-mail', kind: 'error', why: `the mail failed: ${String((e as { code?: string })?.code || (e as Error)?.name || 'unknown')}` });
+      throw e;
+    }
+  },
   async scheduled(event: { cron?: string; scheduledTime?: number }, env: Env) {
     // One trigger, every minute (a free account has only 5 cron triggers): answer new @askflisk mentions on X and Bluesky every minute,
     // and run the jobs board work loop on every fifth minute.
