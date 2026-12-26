@@ -41,12 +41,12 @@ const idOf = (v: unknown) => {
 export function report(rows: { k: string; v: string }[]): string {
   const days = new Map<string, { people: number; parts: string[] }>();
   for (const { k, v } of rows) {
-    const [day, kind, what] = k.slice(PREFIX.length).split(':');
+    const [day, kind, what, why] = k.slice(PREFIX.length).split(':');
     const d = days.get(day) ?? { people: 0, parts: [] };
     days.set(day, d);
     if (kind === 'from') d.people++;
     else if (kind === 'all') d.parts.push(`asked the model ${Number(v)}`);
-    else if (kind === 'ended' && /^[a-z-]+$/.test(what ?? '')) d.parts.push(`${what} ${Number(v)}`);
+    else if (kind === 'ended' && /^[a-z-]+$/.test(what ?? '')) d.parts.push(`${what} ${Number(v)}${/^[A-Za-z_ ]{1,100}$/.test(why ?? '') ? ` (${why})` : ''}`);
   }
   return [...days].map(([day, d]) => `agent mail ${day}: people ${d.people}${d.parts.map((p) => `, ${p}`).join('')}`).join('\n') || 'agent mail: none yet';
 }
