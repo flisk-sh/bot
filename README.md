@@ -75,7 +75,7 @@ A Flisk agent is one entry in `src/agents.ts`: a name, a mail address and a job 
 | --- | --- | --- |
 | Mara de Mara | `mara.de.mara@mail.flisk.si` | Reads your lab report before your teacher does, and says what is missing or unclear |
 
-To add one, add an entry there and its address to `addresses` in `wrangler.toml`. The merge makes the mail rule. `AGENT_MAIL = "0"` refuses every mail. All agents together give `AGENT_ANSWERS_PER_DAY` answers a day.
+To add one, add an entry there. The deploy after the merge makes its mail rule (`scripts/agent-rules.ts`). `AGENT_MAIL = "0"` refuses every mail. All agents together give `AGENT_ANSWERS_PER_DAY` answers a day.
 
 ## The web view is the Run My Agents board
 

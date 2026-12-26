@@ -139,12 +139,8 @@ test('a reply Cloudflare refuses ends the mail; only a passing problem is tried 
   await expect(world().send({ replyError: 'E_TEMPORARY_AUTHENTICATION_ERROR' })).rejects.toThrow();
 });
 
-test('every agent is in wrangler.toml, says it is an AI, and has a name of the agreed kind', async () => {
-  const toml = await Bun.file(new URL('../wrangler.toml', import.meta.url)).text();
-  const { addresses, main } = Bun.TOML.parse(toml) as { addresses: string[]; main: string };
-  expect(main).toBe('src/worker.ts');
-  expect(addresses).toEqual(AGENTS.map((a) => a.address));
-  expect(new Set(addresses).size).toBe(AGENTS.length);
+test('every agent says it is an AI, and has a name and an address of the agreed kind', () => {
+  expect(new Set(AGENTS.map((a) => a.address)).size).toBe(AGENTS.length);
   expect(new Set(AGENTS.map((a) => a.id)).size).toBe(AGENTS.length);
   for (const a of AGENTS) {
     expect(a.name).toMatch(/^(\p{Lu}\p{L}+) \p{Ll}+ \1$/u); // the same first and last name, a small word between

@@ -1,5 +1,5 @@
-// The Flisk agents that have a mailbox (ADR 0001). One entry is one agent. To add an agent: add an entry here and its address to
-// `addresses` in wrangler.toml (a test keeps the two the same). The merge makes the mail rule; there is nothing to click.
+// The Flisk agents that have a mailbox (ADR 0001). One entry is one agent. To add an agent, add an entry. The deploy
+// after the merge makes its mail rule (scripts/agent-rules.ts); there is nothing to click.
 //
 // An agent is an AI and says so: `signature` below goes under every mail, written by the code and not by the model.
 
@@ -14,7 +14,7 @@ export interface Agent {
   job: string;
   /** What the model is told to do with a mail. */
   instructions: string;
-  /** false: the address stays, and every mail to it is refused. Do this instead of deleting an entry (ADR 0001, "Taking one away"). */
+  /** false: every mail to it is refused, and the next deploy takes its mail rule away. */
   enabled: boolean;
 }
 
