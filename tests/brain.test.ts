@@ -182,6 +182,7 @@ test('/computers lists fleet providers live, leaves out the demo, and says so wh
   const { b } = bot(undefined, { fleetUrl: 'https://fleet.test/' }, fleet);
   const html = await (await b.handle(new Request('http://bot.test/computers'))).text();
   expect(seen[0]).toBe('https://fleet.test/v1/prices');
+  expect(html).toContain('<link rel="canonical" href="https://bot.flisk.si/computers">');
   expect(html).toContain('Anona Compute');
   expect(html).toContain('$0.083');
   expect(html).not.toContain('>Demo<');
