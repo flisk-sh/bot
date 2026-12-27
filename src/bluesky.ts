@@ -187,6 +187,29 @@ interface Session {
 	refreshJwt: string;
 }
 
+export const TIMEOUTS_IN_A_ROW = 3;
+const isTimeout = (e: unknown) => (e as Error)?.name === "TimeoutError";
+/** Is this error of a pass worth a trace? A time-out is, once, when it is the third in a row: the next pass, a minute later, goes on where
+ *  this one stopped (docs/adr/0002). The count is kept in D1 as "<minute of the last one>:<how many>", so a pass that works writes nothing. */
+export async function worthTelling(
+	db: D1Like,
+	e: unknown,
+	now = Date.now(),
+): Promise<boolean> {
+	if (!isTimeout(e)) return true;
+	try {
+		const minute = Math.floor(now / 60_000);
+		const [last, n] = String((await getState(db, "bsky_timeouts")) || "")
+			.split(":")
+			.map(Number);
+		const count = minute - last <= 2 ? n + 1 : 1; // 2: a pass can start late
+		await setState(db, "bsky_timeouts", `${minute}:${count}`);
+		return count === TIMEOUTS_IN_A_ROW;
+	} catch {
+		return true; // it cannot be counted, so it is told
+	}
+}
+
 export async function bskyPass(
 	env: BskyEnv,
 	fetchImpl: typeof fetch = fetch,
@@ -481,7 +504,17 @@ export async function bskyPass(
 						: {}),
 				},
 			},
+		}).catch((e) => {
+			if (isTimeout(e)) return null;
+			throw e;
 		});
+		// No answer in time, but the reply may be there. A second reply is worse than none, so this mention is finished.
+		if (!post) {
+			out.stopped = "posting timed out, not tried again";
+			await countSent();
+			await done();
+			break;
+		}
 		if (post.status === 200) {
 			out.answered++;
 			await countSent();
