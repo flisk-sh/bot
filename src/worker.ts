@@ -7,7 +7,7 @@ import { boardProof } from './jobs';
 import { withSecurityHeaders } from './security-headers';
 import { sendTrace, traced, type TraceEnv } from './trace';
 import { d1Store, type D1Like } from './stores';
-import { bskyPass, type BskyEnv } from './bluesky';
+import { bskyPass, worthTelling, type BskyEnv } from './bluesky';
 import { callersWithKeys } from './service-jwt.js';
 import { LAB_CALLERS } from './lab-routes';
 import { xPass, type XEnv } from './x';
@@ -97,7 +97,8 @@ export default {
       const r = await bskyPass(env);
       if (r.stopped && r.stopped !== 'not configured' && r.stopped !== 'paused' && r.stopped !== 'reply cap reached for now') await sendTrace(env, { route: '/bluesky', kind: 'error', why: `the Bluesky pass stopped: ${r.stopped}`.slice(0, 150) });
     } catch (e) {
-      await sendTrace(env, { route: '/bluesky', kind: 'error', why: `the Bluesky pass threw: ${String((e as Error)?.message || e).slice(0, 120)}` });
+      // The next pass is a minute away and starts where this one stopped, so one slow answer of Bluesky costs nothing (docs/adr/0002).
+      if (await worthTelling(env.DB, e)) await sendTrace(env, { route: '/bluesky', kind: 'error', why: `the Bluesky pass threw: ${String((e as Error)?.message || e).slice(0, 120)}` });
     }
     if (new Date(event?.scheduledTime ?? Date.now()).getUTCMinutes() % 5 !== 0) return;
     try {
