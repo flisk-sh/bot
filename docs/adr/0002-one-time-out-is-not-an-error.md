@@ -15,7 +15,8 @@ There was one real gap. When Bluesky was slow while a reply was being posted, th
 ## Decision
 
 1. **A time-out is reported once, when it is the third in a row.** Then Bluesky was away for some minutes, and that is worth knowing. The count is kept in D1, and only a time-out writes to it.
-2. **Every other error is reported at once,** as before.
+   The same goes for an answer 429 or 5xx, since 2026-12-27: Bluesky is busy or down for a moment, and one such answer reached the list of bugs an hour after this went live. They count together with the time-outs.
+2. **Every other error is reported at once,** as before, a refusal such as 401 too.
 3. **A reply that may have been posted is not posted again.** The mention counts as answered, and Traces gets a line about it.
 
 ## Considered options
@@ -31,4 +32,4 @@ There was one real gap. When Bluesky was slow while a reply was being posted, th
 
 ## What keeps it so
 
-`tests/bluesky.test.ts`: a time-out alone, three in a row, and a reply that is not posted twice.
+`tests/bluesky.test.ts`: a time-out alone, three in a row, busy answers, and a reply that is not posted twice.

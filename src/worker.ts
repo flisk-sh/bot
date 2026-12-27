@@ -95,7 +95,7 @@ export default {
     }
     try {
       const r = await bskyPass(env);
-      if (r.stopped && r.stopped !== 'not configured' && r.stopped !== 'paused' && r.stopped !== 'reply cap reached for now') await sendTrace(env, { route: '/bluesky', kind: 'error', why: `the Bluesky pass stopped: ${r.stopped}`.slice(0, 150) });
+      if (r.stopped && r.stopped !== 'not configured' && r.stopped !== 'paused' && r.stopped !== 'reply cap reached for now' && (await worthTelling(env.DB, r.stopped))) await sendTrace(env, { route: '/bluesky', kind: 'error', why: `the Bluesky pass stopped: ${r.stopped}`.slice(0, 150) });
     } catch (e) {
       // The next pass is a minute away and starts where this one stopped, so one slow answer of Bluesky costs nothing (docs/adr/0002).
       if (await worthTelling(env.DB, e)) await sendTrace(env, { route: '/bluesky', kind: 'error', why: `the Bluesky pass threw: ${String((e as Error)?.message || e).slice(0, 120)}` });

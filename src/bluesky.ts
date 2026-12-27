@@ -190,14 +190,17 @@ interface Session {
 const POST = "com.atproto.repo.createRecord";
 export const TIMEOUTS_IN_A_ROW = 3;
 const isTimeout = (e: unknown) => (e as Error)?.name === "TimeoutError";
-/** Is this error of a pass worth a trace? A time-out is, once, when it is the third in a row: the next pass, a minute later, goes on where
+/** Bluesky is away for a moment: too slow, or it answers 429 or 5xx. `e` is what a pass threw, or the words it stopped with. */
+const isAway = (e: unknown) =>
+	isTimeout(e) || (typeof e === "string" && /^(?:notifications|posting) answered (?:429|5\d\d)$/.test(e));
+/** Is this error of a pass worth a trace? Bluesky being away is, once, when it is the third in a row: the next pass, a minute later, goes on where
  *  this one stopped (docs/adr/0002). The count is kept in D1 as "<minute of the last one>:<how many>", so a pass that works writes nothing. */
 export async function worthTelling(
 	db: D1Like,
 	e: unknown,
 	now = Date.now(),
 ): Promise<boolean> {
-	if (!isTimeout(e)) return true;
+	if (!isAway(e)) return true;
 	try {
 		const minute = Math.floor(now / 60_000);
 		const [last, n] = String((await getState(db, "bsky_timeouts")) || "")

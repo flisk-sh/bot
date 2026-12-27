@@ -421,6 +421,18 @@ test("a time-out is told once, when it is the third in a row; any other error at
 	expect(await worthTelling(broken as never, timeout())).toBe(true);
 });
 
+test("Bluesky answering 429 or 5xx counts with the time-outs; a refusal is told at once", async () => {
+	const { db } = fakeDb();
+	const told = (e: unknown, minute: number) =>
+		worthTelling(db, e, minute * 60_000);
+	expect(await told("notifications answered 502", 11)).toBe(false);
+	expect(await told(timeout(), 12)).toBe(false);
+	expect(await told("posting answered 429", 13)).toBe(true);
+	expect(await told("notifications answered 401", 14)).toBe(true);
+	expect(await told("chat answered 500", 20)).toBe(true); // our own service, not Bluesky
+	expect(await told("posting timed out, not tried again", 15)).toBe(true);
+});
+
 test("a pass that times out leaves the mention for the next one", async () => {
 	const { db, state } = fakeDb({ bsky_session: session });
 	const w = world([note(1, "@askflisk weather in london")]);
