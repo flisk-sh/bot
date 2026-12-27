@@ -403,6 +403,8 @@ const timeout = () =>
 test("a time-out is told once, when it is the third in a row; any other error at once", async () => {
 	const { db } = fakeDb();
 	const at = (minute: number) => worthTelling(db, timeout(), minute * 60_000);
+	// Every second minute one, with a pass that works in between.
+	for (const m of [2, 4, 6, 8]) expect(await at(m)).toBe(false);
 	expect([await at(10), await at(11)]).toEqual([false, false]);
 	expect([await at(30), await at(31), await at(32), await at(33)]).toEqual([
 		false,
@@ -447,4 +449,17 @@ test("a reply that may have been posted is not posted again", async () => {
 	expect(state.get("bsky_since")).toBe(n.indexedAt);
 	await bskyPass(base(db), slow);
 	expect(posts).toBe(1);
+});
+
+test("a slow sign-in before the post leaves the mention for the next pass", async () => {
+	const { db, state } = fakeDb({ bsky_session: session });
+	const w = world([note(1, "@askflisk weather in london")]);
+	const slow = (async (u: string, i: RequestInit) => {
+		if (String(u).endsWith("createRecord"))
+			return Response.json({ error: "ExpiredToken" }, { status: 400 });
+		if (String(u).endsWith("refreshSession")) throw timeout();
+		return w.f(u, i);
+	}) as unknown as typeof fetch;
+	await expect(bskyPass(base(db), slow)).rejects.toThrow("timeout");
+	expect(state.has("bsky_since")).toBe(false);
 });

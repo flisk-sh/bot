@@ -187,6 +187,7 @@ interface Session {
 	refreshJwt: string;
 }
 
+const POST = "com.atproto.repo.createRecord";
 export const TIMEOUTS_IN_A_ROW = 3;
 const isTimeout = (e: unknown) => (e as Error)?.name === "TimeoutError";
 /** Is this error of a pass worth a trace? A time-out is, once, when it is the third in a row: the next pass, a minute later, goes on where
@@ -202,7 +203,7 @@ export async function worthTelling(
 		const [last, n] = String((await getState(db, "bsky_timeouts")) || "")
 			.split(":")
 			.map(Number);
-		const count = minute - last <= 2 ? n + 1 : 1; // 2: a pass can start late
+		const count = minute - last <= 1 ? n + 1 : 1; // a minute without one means that a pass worked
 		await setState(db, "bsky_timeouts", `${minute}:${count}`);
 		return count === TIMEOUTS_IN_A_ROW;
 	} catch {
@@ -235,6 +236,7 @@ export async function bskyPass(
 	const live = env.BSKY_REPLY_LIVE === "1";
 	let paused = (await getState(env.DB, "bsky_paused")) === "1";
 
+	let mayBePosted = false; // the post itself got no answer in time. A slow sign-in before it is not that.
 	const raw = async (
 		method: string,
 		nsid: string,
@@ -262,6 +264,9 @@ export async function bskyPass(
 			headers,
 			...(body !== undefined ? { body } : {}),
 			signal: AbortSignal.timeout(opts.timeout ?? 8000),
+		}).catch((e) => {
+			if (nsid === POST && isTimeout(e)) mayBePosted = true;
+			throw e;
 		});
 		return {
 			status: res.status,
@@ -482,7 +487,7 @@ export async function bskyPass(
 		const parentOfReply: Ref = { uri: n.uri, cid: n.cid };
 		const root = n.record?.reply?.root ?? parentOfReply;
 		const facets = linkFacets(text);
-		const post = await call("POST", "com.atproto.repo.createRecord", {
+		const post = await call("POST", POST, {
 			json: {
 				repo: me,
 				collection: "app.bsky.feed.post",
@@ -505,7 +510,7 @@ export async function bskyPass(
 				},
 			},
 		}).catch((e) => {
-			if (isTimeout(e)) return null;
+			if (mayBePosted) return null;
 			throw e;
 		});
 		// No answer in time, but the reply may be there. A second reply is worse than none, so this mention is finished.
