@@ -1,5 +1,6 @@
 {
   "mode": "block",
+  "finished": { "what": "Got a result", "page": ["/result/*"] },
   "guards": {
     "secret-scan": "block",
     "pinned-actions": "block",

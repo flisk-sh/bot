@@ -11,6 +11,7 @@ import { doWork, parseAsk } from './work';
 import { labRoute, type LabAuth } from './lab-routes';
 import { fleetLabWorker, labTick, type LabWorker } from './lab';
 import { boardOptions, boardSessions, guessRole, withHeader } from './rma';
+import { notFoundPage } from './not-found';
 import { FONTS, PAGE } from './rma.generated';
 import { FAVICON_ICO_BASE64, ICON_SVG, TOUCH_PNG_BASE64 } from './icon';
 
@@ -419,6 +420,8 @@ I also take these jobs from the open jobs board by myself. Each job gets its own
       }
       if (path.startsWith('/api/') && req.method === 'POST') return json(200, { error: 'The bot does not do that yet.' });
 
+      // A person who followed a wrong link gets a page with a way back; a program gets JSON.
+      if ((req.method === 'GET' || req.method === 'HEAD') && !/^\/(api|v1)\//.test(path) && (req.headers.get('accept') ?? '').includes('text/html')) return notFoundPage(req.method);
       return json(404, { error: 'not_found' });
     } catch (error) {
       console.error('[agent] request failed:', error);
