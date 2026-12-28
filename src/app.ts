@@ -67,6 +67,17 @@ const etagOf = async (body: string) => {
 const ID = /^[A-Za-z0-9_-]{1,128}$/;
 const SESSION_LIST_LIMIT = 500;
 
+/** The body of a board page call. Not JSON, or not an object ("null"), reads as empty, so the caller's own 400 answers. */
+async function boardBody(req: Request): Promise<any> {
+  try {
+    // A sent "toString" or "valueOf" would hide the real one, and turning that value into text would then throw.
+    const value = JSON.parse((await req.text()) || '{}', (k, v) => (k === 'toString' || k === 'valueOf' ? undefined : v));
+    return value && typeof value === 'object' ? value : {};
+  } catch {
+    return {};
+  }
+}
+
 export function createBot(cfg: BotConfig, store: BotStore, f: typeof fetch = fetch) {
   const idleMs = cfg.idleTimeoutMs || 86_400_000;
   const durability = cfg.durability || 'files';
@@ -324,10 +335,7 @@ I also take these jobs from the open jobs board by myself. Each job gets its own
       if (path === '/api/detect' && req.method === 'GET') return json(200, { role: guessRole(url.searchParams.get('text') ?? ''), agent: null });
       if ((path === '/api/tasks' || path === '/api/kitchen') && req.method === 'GET') return json(200, { tasks: [], lanes: [] });
       if ((path === '/api/send' || path === '/api/new') && req.method === 'POST') {
-        let body: any = {};
-        try {
-          body = JSON.parse((await req.text()) || '{}');
-        } catch {}
+        const body = await boardBody(req);
         const text = String(body.text ?? '').trim();
         if (!text) return json(400, { error: brain ? 'Type a message first.' : 'Type a repo (owner/name) or an https:// address first.' });
         if (text.length > 2000) return json(400, { error: 'That message is too long.' });
@@ -344,7 +352,7 @@ I also take these jobs from the open jobs board by myself. Each job gets its own
         return json(200, { id: sessionId });
       }
       if (path === '/api/delete' && req.method === 'POST') {
-        const id = String(JSON.parse((await req.text()) || '{}').id ?? '');
+        const id = String((await boardBody(req)).id ?? '');
         if (!ID.test(id)) return json(400, { error: 'Pick a session first.' });
         if (id.startsWith('lab-')) return json(404, { error: 'not_found' });
         if (id.startsWith('job-')) return json(400, { error: 'A job session is the bot\'s record of that job, so it stays.' });
@@ -383,7 +391,8 @@ I also take these jobs from the open jobs board by myself. Each job gets its own
         );
       }
       if (path.startsWith('/fonts/') && req.method === 'GET') {
-        const b64 = FONTS[path.slice(7)];
+        const name = path.slice(7);
+        const b64 = Object.hasOwn(FONTS, name) ? FONTS[name] : undefined;
         if (!b64) return json(404, { error: 'not_found' });
         return new Response(Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0)), { headers: { 'content-type': 'font/woff2', 'cache-control': 'public, max-age=31536000, immutable' } });
       }
