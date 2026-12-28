@@ -421,7 +421,8 @@ I also take these jobs from the open jobs board by myself. Each job gets its own
 
       return json(404, { error: 'not_found' });
     } catch (error) {
-      console.error('[agent] request failed:', error);
+      // The message goes into the first string: Flisk Traces reads Cloudflare's logs, and an error object there lost it.
+      console.error(`[agent] request failed: ${String(error)}`, (error as Error)?.stack ?? error);
       return json(500, { error: 'internal_error' });
     } finally {
       inFlight--;

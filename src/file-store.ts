@@ -53,7 +53,7 @@ export function fileStore(dir: string): BotStore {
         unlinkSync(join(dir, sessionId + '.json'));
       } catch (err) {
         // Already gone is the goal state, so only a real failure is worth a line.
-        if ((err as { code?: string }).code !== 'ENOENT') console.error('[agent] delete checkpoint failed:', err);
+        if ((err as { code?: string }).code !== 'ENOENT') console.error(`[agent] delete checkpoint failed: ${String(err)}`, (err as Error)?.stack ?? err);
       }
     },
     sweep(before, busy) {
