@@ -175,7 +175,7 @@ export async function agentMail(m: IncomingMail, env: AgentMailEnv, deps: { fetc
   // A report often comes as a file. The model cannot see it, so it must not say that nothing was sent, and the person is told.
   // A small picture inside the text (related) is a logo or a footer; a big one is a pasted screenshot of the report.
   // A signature of the mail is no file of the person.
-  const files = parsed.attachments.some((a) => !/signature$/.test(a.mimeType) && (!a.related || new Blob([a.content]).size > LOGO_BYTES));
+  const files = parsed.attachments.some((a) => !/signature$/.test(a.mimeType) && (!a.related || (typeof a.content === 'string' ? a.content.length : a.content.byteLength) > LOGO_BYTES));
   let answer: string;
   let outcome: Outcome = 'answered';
   let failed = '';
