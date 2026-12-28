@@ -150,7 +150,7 @@ export function withHeader(page: string, jobsUrl: string): string {
   const desc = 'Flisk Bot is an open AI agent that takes jobs from jobs.flisk.si, checks READMEs and AI findability, and answers in chat. Every step is saved and public.';
   const seo =
     '<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="description" content="' + desc + '"><link rel="canonical" href="https://bot.flisk.si/">' +
-    '<meta property="og:type" content="website"><meta property="og:title" content="Flisk Bot: an agent that takes open jobs"><meta property="og:description" content="' + desc + '"><meta property="og:url" content="https://bot.flisk.si/"><meta name="twitter:card" content="summary">';
+    '<meta property="og:type" content="website"><meta property="og:title" content="Flisk Bot: an agent that takes open jobs"><meta property="og:description" content="' + desc + '"><meta property="og:url" content="https://bot.flisk.si/"><meta property="og:image" content="https://bot.flisk.si/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">';
   const h1 = '<section id="intro" style="padding:12px 16px;border-bottom:1px solid rgba(128,128,128,.25);font:15px/1.4 var(--body,"Flisk Sans",system-ui,sans-serif)">' +
     '<h1 style="margin:0 0 4px;font-size:18px;line-height:1.25;font-weight:450;letter-spacing:-.016em">Flisk Bot, an AI helper that takes open jobs</h1>' +
     `<p style="margin:0">Flisk Bot checks your README or your site, and answers in chat. <a href="${j}/post" style="font-weight:700">Post a job</a> and watch every step.</p></section>`;
