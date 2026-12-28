@@ -31,6 +31,7 @@ export const MAILS_PER_SENDER = 5; // as many as all agents answer in a day, so 
 export const MAX_RAW_BYTES = 256 * 1024;
 export const MAX_TEXT = 12_000;
 const MAX_ANSWER = 8000;
+const LOGO_BYTES = 30 * 1024;
 // Free models only. OpenRouter goes to the next one by itself when one is busy, within one request.
 const MODELS = ['nvidia/nemotron-3-ultra-550b-a55b:free', 'google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free'];
 
@@ -171,11 +172,17 @@ export async function agentMail(m: IncomingMail, env: AgentMailEnv, deps: { fetc
 
   const max = env.AGENT_ANSWERS_PER_DAY === undefined ? ANSWERS_PER_DAY : Number(env.AGENT_ANSWERS_PER_DAY) || 0;
   if (max < 1 || !(await take(env.DB, `${today}all`, max))) return reply("Today's free answers are used up. Please send your mail again tomorrow (the day starts at 00:00 UTC).", 'day-used-up');
+  // A report often comes as a file. The model cannot see it, so it must not say that nothing was sent, and the person is told.
+  // A small picture inside the text (related) is a logo or a footer; a big one is a pasted screenshot of the report.
+  // A signature of the mail is no file of the person.
+  const files = parsed.attachments.some((a) => !/signature$/.test(a.mimeType) && (!a.related || new Blob([a.content]).size > LOGO_BYTES));
   let answer: string;
   let outcome: Outcome = 'answered';
   let failed = '';
   try {
-    answer = await ask(agent, { subject, text: text.slice(0, MAX_TEXT) }, env.AGENT_OPENROUTER_KEY!, deps.fetch ?? fetch);
+    const note = files ? '\n\n[The mail also has an attached file, which you cannot read.]' : '';
+    answer = await ask(agent, { subject, text: text.slice(0, MAX_TEXT) + note }, env.AGENT_OPENROUTER_KEY!, deps.fetch ?? fetch);
+    if (files) answer += '\n\nI did not read the file you attached. I can read only the text of a mail, so paste what you want checked into the mail itself.';
     if (text.length > MAX_TEXT) answer += `\n\nYour mail was long, so I read only the first ${MAX_TEXT} characters.`;
   } catch (e) {
     await sendTrace(env, { route: '/agent-mail', kind: 'error', why: String((e as Error)?.message || e).slice(0, 100) }, deps.fetch);

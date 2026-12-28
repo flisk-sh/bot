@@ -13,7 +13,7 @@ Always write to the address on `mail.flisk.si`. The one on `flisk.si` only sends
 
 - All agents together give 5 answers a day. The day starts at 00:00 UTC.
 - One person can send 5 mails a day.
-- An agent reads the subject and the first 12000 characters of the text. The whole mail can be up to 256 KB. It does not read attachments or open links.
+- An agent reads the subject and the first 12000 characters of the text. The whole mail can be up to 256 KB. It does not read attachments or open links, and it says so under its answer when a file came with the mail.
 - One mail gets one answer. An agent never writes first.
 - Mail from a program, a mailing list or another flisk.si address gets no answer, so two machines never write to each other.
 

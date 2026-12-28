@@ -127,6 +127,22 @@ test('a mail that is too big or has no text is told so, and costs no answer', as
   expect(w.asked).toHaveLength(0);
 });
 
+test('a report sent as a file is not passed over in silence', async () => {
+  const part = (head: string, body: string) => `--b\r\n${head}\r\n\r\n${body}\r\n`;
+  const mail = (file: string) => ({ type: 'multipart/mixed; boundary=b', body: `${part('Content-Type: text/plain', 'Here is my report, please check it.')}${file}--b--` });
+  const w = world();
+  const [sent] = (await w.send(mail(part('Content-Type: application/pdf\r\nContent-Disposition: attachment; filename=report.pdf', '%PDF-1.4')))).replies;
+  expect(sent.text).toContain('I did not read the file you attached.');
+  expect(w.asked[0].body.messages[1].content).toContain('an attached file, which you cannot read');
+  const inText = (size: number) => ({ type: 'multipart/related; boundary=b', body: `${part('Content-Type: text/html', '<p>My report:</p><img src="cid:r">')}${part('Content-Type: image/png\r\nContent-ID: <r>\r\nContent-Disposition: inline', 'x'.repeat(size))}--b--` });
+  expect((await w.send(inText(40_000))).replies[0].text).toContain('I did not read the file');
+  w.tomorrow();
+  expect((await w.send(inText(2_000))).replies[0].text).not.toContain('I did not read the file');
+  for (const none of ['', part('Content-Type: application/pgp-signature\r\nContent-Disposition: attachment; filename=signature.asc', 'x')]) {
+    expect((await w.send(mail(none))).replies[0].text).not.toContain('attached');
+  }
+});
+
 test('when the model fails, the person is told, and hears nothing of the reason', async () => {
   for (const answer of [() => new Response('busy', { status: 429 }), () => Response.json({ error: { message: 'boom' } }), () => Response.json({ choices: [{ message: { content: ' ' } }] })]) {
     const { replies } = await world({}, answer).send();
