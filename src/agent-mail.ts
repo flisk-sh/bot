@@ -33,7 +33,7 @@ export const MAX_TEXT = 12_000;
 const MAX_ANSWER = 8000;
 const LOGO_BYTES = 30 * 1024;
 // Free models only. OpenRouter goes to the next one by itself when one is busy, within one request.
-const MODELS = ['nvidia/nemotron-3-ultra-550b-a55b:free', 'google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free'];
+const MODELS = ['nvidia/nemotron-3.5-lightning:free', 'google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free'];
 
 /** A mail a program sent. Answering one can start two machines writing to each other for ever. */
 export function isAutomatic(m: Pick<IncomingMail, 'from' | 'headers'>): boolean {
@@ -103,7 +103,12 @@ async function ask(a: Agent, mail: { subject: string; text: string }, key: strin
   const body = (await res.json().catch(() => null)) as { error?: unknown; choices?: { message?: { content?: unknown } }[] } | null;
   // The status only: a provider's message can quote the mail.
   const inside = Number((body?.error as { code?: unknown } | undefined)?.code); // an error can come with status 200
-  if (!res.ok || body?.error) throw new Error(`OpenRouter answered ${res.ok && inside >= 400 && inside <= 599 ? inside : res.status}`);
+  if (!res.ok || body?.error) {
+    const status = res.ok && inside >= 400 && inside <= 599 ? inside : res.status;
+    // A 404 is about which model can serve, not about the mail, so its words are kept (cleaned as for a refused reply).
+    const words = status === 404 ? refusal({ message: (body?.error as { message?: unknown } | undefined)?.message }) : '';
+    throw new Error(`OpenRouter answered ${status}${words && ` ${words}`}`);
+  }
   const text = body?.choices?.[0]?.message?.content;
   if (typeof text !== 'string' || !text.trim()) throw new Error('OpenRouter sent an empty answer');
   return text.trim().slice(0, MAX_ANSWER);
@@ -187,8 +192,8 @@ export async function agentMail(m: IncomingMail, env: AgentMailEnv, deps: { fetc
   } catch (e) {
     await sendTrace(env, { route: '/agent-mail', kind: 'error', why: String((e as Error)?.message || e).slice(0, 100) }, deps.fetch);
     outcome = 'model-failed';
-    const status = String((e as Error)?.message).match(/^OpenRouter answered (\d{3})$/)?.[1];
-    failed = status ? `status ${status}` : (e as Error)?.name === 'TimeoutError' ? 'too slow' : 'no answer';
+    const [, status, words = ''] = String((e as Error)?.message).match(/^OpenRouter answered (\d{3})(.*)$/) ?? [];
+    failed = status ? `status ${status}${words}` : (e as Error)?.name === 'TimeoutError' ? 'too slow' : 'no answer';
     // 429: busy, or the day's free answers of the whole account are gone. OpenRouter does not say which in the status.
     answer = status === '429'
       ? "I could not answer, because the free AI is busy or used up for today. It starts again at 00:00 UTC. Your mail was not kept, so please send it again after that."

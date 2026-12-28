@@ -193,6 +193,9 @@ test('how a mail ended is counted', async () => {
   const inside = world({}, () => Response.json({ error: { code: 429, message: 'busy' } }));
   expect((await inside.send()).replies[0].text).toContain('starts again at 00:00 UTC');
   expect(ended(inside)).toEqual(['status 429 1']);
+  const gone = world({}, () => Response.json({ error: { message: 'No endpoints found for some/model:free.' } }, { status: 404 }));
+  expect((await gone.send()).replies[0].text).not.toContain('endpoints');
+  expect(ended(gone)).toEqual(['status 404 No endpoints found for 1']);
   expect(bad.rows().find((r) => r.k.includes(':from:'))?.v).toBe('0'); // not the person's fault
 });
 
