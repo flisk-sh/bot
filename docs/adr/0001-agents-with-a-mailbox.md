@@ -48,6 +48,6 @@ What was there already: this Worker (a database, limits, a deploy), mail for `ma
 - **A key for each agent.** OpenRouter counts the account, so it gives no more answers, and there are more keys to replace.
 - **The model of flisk-inference, which this Worker already uses.** Its daily allowance is what chat's visitors use first, and it ran out before noon on 2026-12-25.
 
-## Not checked yet
+## Checked with real mail
 
-On 2026-12-26 a mail from Gmail reached the Worker, and the reply from `flisk.si` arrived in the Gmail inbox, not in spam. The free AI did not answer that mail, so an answer written by the model has not been seen in an inbox yet.
+On 2026-12-26 a mail from Gmail reached the Worker, and the reply from `flisk.si` arrived in the Gmail inbox, not in spam. The free AI did not answer that mail. On 2026-12-28, after the model order changed (nemotron-3.5-lightning first), an answer written by the model arrived in the same inbox about a minute after the question, and its physics was right.
