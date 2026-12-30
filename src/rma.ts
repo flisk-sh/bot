@@ -108,9 +108,11 @@ export function boardOptions() {
  * Tune board page polling for bot.flisk.si (perf: issue #2):
  * 1. Skip periodic kLoad calls because tasks and lanes are always empty on the bot board.
  * 2. Poll api/sessions every 15s instead of 3s, pause polls while document.hidden, and refresh on visibilitychange.
+ * 3. Give the message box the cursor when the page opens, so a visitor can type without clicking first.
  */
 export function tuneBoardPage(page: string): string {
   return page
+    .replace('H("textarea",{id:"msg",', 'H("textarea",{id:"msg",autofocus:true,')
     .replace('setInterval(kLoad,3000);kLoad();', '/* kLoad disabled on bot board */')
     .replace(
       'load();setInterval(load,3000);',
