@@ -17,4 +17,4 @@ Always write to the address on `mail.flisk.si`. The one on `flisk.si` only sends
 - One mail gets one answer. An agent never writes first.
 - Mail from a program, a mailing list or another flisk.si address gets no answer, so two machines never write to each other.
 
-Why it works this way: [ADR 0001](adr/0001-agents-with-a-mailbox.md). What happens to a mail: [PRIVACY.md](../PRIVACY.md).
+Why it works this way: [ADR 0001](adr/0001-agents-with-a-mailbox.md) and [ADR 0003](adr/0003-agent-mail-through-inference.md). What happens to a mail: [PRIVACY.md](../PRIVACY.md).

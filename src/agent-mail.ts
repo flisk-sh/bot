@@ -1,6 +1,6 @@
 // Mail to a Flisk agent (ADR 0001): one mail in, at most one answer out, to the person who wrote. It cannot write first, forward,
 // open a link or use a tool. The text of a mail is never stored; only counters are, for one day.
-// Off unless AGENT_MAIL is "1" and AGENT_OPENROUTER_KEY is there (flisk-sh/secrets makes it): then every mail is refused.
+// The model is Flisk Inference (ADR 0003). Off unless AGENT_MAIL is "1" and INFERENCE_KEY is there: then every mail is refused.
 import PostalMime from 'postal-mime';
 import { type Agent, agentFor, fromAddress, fromName, signature } from './agents';
 import type { D1Like } from './stores';
@@ -9,9 +9,13 @@ import { sendTrace, type TraceEnv } from './trace';
 export interface AgentMailEnv extends TraceEnv {
   DB: D1Like;
   AGENT_MAIL?: string;
-  /** Secret: a key of Flisk's one OpenRouter account, at most 1 dollar a month (flisk-sh/secrets, providerKeys). */
-  AGENT_OPENROUTER_KEY?: string;
-  /** Answers a day (UTC) of all agents together. OpenRouter counts the account, so each one is one less for chat's visitors. */
+  /** Secret: the bot's key at inference.flisk.si, the same one its questions use. */
+  INFERENCE_KEY?: string;
+  INFERENCE_URL?: string;
+  INFERENCE_MODEL?: string;
+  /** The inference Worker, bound: a Worker cannot reach it by its public address. */
+  INFERENCE?: { fetch: typeof fetch };
+  /** Answers a day (UTC) of all agents together. Each one comes out of the shared free allowance. */
   AGENT_ANSWERS_PER_DAY?: string;
 }
 
@@ -32,8 +36,6 @@ export const MAX_RAW_BYTES = 256 * 1024;
 export const MAX_TEXT = 12_000;
 const MAX_ANSWER = 8000;
 const LOGO_BYTES = 30 * 1024;
-// Free models only. OpenRouter goes to the next one by itself when one is busy, within one request.
-const MODELS = ['nvidia/nemotron-3.5-lightning:free', 'google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free'];
 
 /** A mail a program sent. Answering one can start two machines writing to each other for ever. */
 export function isAutomatic(m: Pick<IncomingMail, 'from' | 'headers'>): boolean {
@@ -86,16 +88,17 @@ export function systemPrompt(a: Agent): string {
   ].join('\n');
 }
 
-async function ask(a: Agent, mail: { subject: string; text: string }, key: string, f: typeof fetch): Promise<string> {
+async function ask(a: Agent, mail: { subject: string; text: string }, env: AgentMailEnv, f?: typeof fetch): Promise<string> {
   // A closing tag in the mail must not end the data.
   const data = `Subject: ${mail.subject}\n\n${mail.text}`.replace(/<(\/?)mail>/gi, '($1mail)');
-  const res = await f('https://openrouter.ai/api/v1/chat/completions', {
+  // Called as a method of the binding or as a plain function: a Worker refuses fetch with any other receiver.
+  const call = f ?? ((u: string, init: RequestInit) => (env.INFERENCE ? env.INFERENCE.fetch(u, init) : fetch(u, init)));
+  const res = await call(env.INFERENCE_URL || 'https://inference.flisk.si/v1/chat/completions', {
     method: 'POST',
-    headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+    headers: { authorization: `Bearer ${env.INFERENCE_KEY}`, 'content-type': 'application/json', 'user-agent': 'flisk-bot' },
     body: JSON.stringify({
-      models: MODELS,
+      model: env.INFERENCE_MODEL || 'flisk-wolf-chat',
       max_tokens: 4000, // a model that thinks first spends part of this on thinking
-      reasoning: { exclude: true },
       messages: [{ role: 'system', content: systemPrompt(a) }, { role: 'user', content: `<mail>\n${data}\n</mail>` }],
     }),
     signal: AbortSignal.timeout(90_000),
@@ -107,10 +110,10 @@ async function ask(a: Agent, mail: { subject: string; text: string }, key: strin
     const status = res.ok && inside >= 400 && inside <= 599 ? inside : res.status;
     // A 404 is about which model can serve, not about the mail, so its words are kept (cleaned as for a refused reply).
     const words = status === 404 ? refusal({ message: (body?.error as { message?: unknown } | undefined)?.message }) : '';
-    throw new Error(`OpenRouter answered ${status}${words && ` ${words}`}`);
+    throw new Error(`Inference answered ${status}${words && ` ${words}`}`);
   }
   const text = body?.choices?.[0]?.message?.content;
-  if (typeof text !== 'string' || !text.trim()) throw new Error('OpenRouter sent an empty answer');
+  if (typeof text !== 'string' || !text.trim()) throw new Error('Inference sent an empty answer');
   return text.trim().slice(0, MAX_ANSWER);
 }
 
@@ -124,7 +127,7 @@ const htmlWords = (html: string) =>
 const oneLine = (s: unknown, max: number) => String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').trim().slice(0, max);
 
 export async function agentMail(m: IncomingMail, env: AgentMailEnv, deps: { fetch?: typeof fetch; now?: () => number; agents?: readonly Agent[] } = {}): Promise<void> {
-  const agent = env.AGENT_MAIL === '1' && env.AGENT_OPENROUTER_KEY ? agentFor(m.to, deps.agents) : null;
+  const agent = env.AGENT_MAIL === '1' && env.INFERENCE_KEY ? agentFor(m.to, deps.agents) : null;
   if (!agent) return m.setReject('No such mailbox.');
   if (isAutomatic(m)) return; // taken and dropped: a refusal would be one more automatic mail
 
@@ -186,15 +189,15 @@ export async function agentMail(m: IncomingMail, env: AgentMailEnv, deps: { fetc
   let failed = '';
   try {
     const note = files ? '\n\n[The mail also has an attached file, which you cannot read.]' : '';
-    answer = await ask(agent, { subject, text: text.slice(0, MAX_TEXT) + note }, env.AGENT_OPENROUTER_KEY!, deps.fetch ?? fetch);
+    answer = await ask(agent, { subject, text: text.slice(0, MAX_TEXT) + note }, env, deps.fetch);
     if (files) answer += '\n\nI did not read the file you attached. I can read only the text of a mail, so paste what you want checked into the mail itself.';
     if (text.length > MAX_TEXT) answer += `\n\nYour mail was long, so I read only the first ${MAX_TEXT} characters.`;
   } catch (e) {
     await sendTrace(env, { route: '/agent-mail', kind: 'error', why: String((e as Error)?.message || e).slice(0, 100) }, deps.fetch);
     outcome = 'model-failed';
-    const [, status, words = ''] = String((e as Error)?.message).match(/^OpenRouter answered (\d{3})(.*)$/) ?? [];
+    const [, status, words = ''] = String((e as Error)?.message).match(/^Inference answered (\d{3})(.*)$/) ?? [];
     failed = status ? `status ${status}${words}` : (e as Error)?.name === 'TimeoutError' ? 'too slow' : 'no answer';
-    // 429: busy, or the day's free answers of the whole account are gone. OpenRouter does not say which in the status.
+    // 429: busy, or the day's free allowance is used up.
     answer = status === '429'
       ? "I could not answer, because the free AI is busy or used up for today. It starts again at 00:00 UTC. Your mail was not kept, so please send it again after that."
       : 'I could not answer this time, because the free AI did not reply. Your mail was not kept, so please send it again later.';

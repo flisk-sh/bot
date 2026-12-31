@@ -18,7 +18,7 @@ function db() {
 function world(over: Partial<AgentMailEnv> = {}, answer: () => Response = () => Response.json({ choices: [{ message: { content: 'Good aim. Add units to the table.' } }] })) {
   const store = db();
   const asked: any[] = [];
-  const env = { DB: store.d1, AGENT_MAIL: '1', AGENT_OPENROUTER_KEY: 'test-key', ...over } as AgentMailEnv;
+  const env = { DB: store.d1, AGENT_MAIL: '1', INFERENCE_KEY: 'test-key', ...over } as AgentMailEnv;
   let now = NOW;
   const f = (async (url: string, init: RequestInit) => {
     asked.push({ url: String(url), auth: new Headers(init.headers).get('authorization'), body: JSON.parse(String(init.body)) });
@@ -49,11 +49,26 @@ test('a mail gets one answer, signed as an AI agent', async () => {
   expect(replies[0].text).toStartWith('Good aim.');
   expect(replies[0].text).toContain('I am an AI agent made by Flisk, not a person.');
   expect(w.asked[0].auth).toBe('Bearer test-key');
-  for (const model of w.asked[0].body.models) expect(model).toEndWith(':free');
+  expect(w.asked[0].url).toBe('https://inference.flisk.si/v1/chat/completions');
+  expect(w.asked[0].body.model).toBe('flisk-wolf-chat');
+});
+
+test('with the inference Worker bound, the model is asked through the binding', async () => {
+  const seen: string[] = [];
+  const store = db();
+  const env = {
+    DB: store.d1, AGENT_MAIL: '1', INFERENCE_KEY: 'test-key',
+    INFERENCE: { fetch: (async (u: string) => { seen.push(String(u)); return Response.json({ choices: [{ message: { content: 'Fine.' } }] }); }) as unknown as typeof fetch },
+  } as AgentMailEnv;
+  const replies: any[] = [];
+  const raw = 'Subject: hi\r\nContent-Type: text/plain\r\n\r\nWe got 9.7.';
+  await agentMail({ from: 'ann@example.com', to: mara.address, headers: new Headers(), rawSize: raw.length, raw: new Response(raw).body as ReadableStream<Uint8Array>, setReject: () => {}, reply: async (r) => { replies.push(r); } }, env, { now: () => NOW });
+  expect(seen).toEqual(['https://inference.flisk.si/v1/chat/completions']);
+  expect(replies[0].text).toStartWith('Fine.');
 });
 
 test('off, without its key, or for an address nobody has: refused, and no model is asked', async () => {
-  for (const over of [{ AGENT_MAIL: '0' }, { AGENT_MAIL: undefined }, { AGENT_OPENROUTER_KEY: undefined }]) {
+  for (const over of [{ AGENT_MAIL: '0' }, { AGENT_MAIL: undefined }, { INFERENCE_KEY: undefined }]) {
     const w = world(over);
     expect(await w.send()).toEqual({ rejected: 'No such mailbox.', replies: [] });
     expect(w.asked).toHaveLength(0);
